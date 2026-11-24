@@ -2,10 +2,27 @@
 {% block title %}Register Applicant — SA Home Affairs{% endblock %}
 
 {% block content %}
+{% set field_errors = field_errors|default({}, true) %}
+<style>
+.input-invalid { border-color: #dc3545 !important; background: #fff5f5; }
+.field-error { color: #dc3545; font-size: 0.8rem; font-weight: 600; }
+.register-error {
+    background: #f8d7da; color: #721c24; border-left: 4px solid #dc3545;
+    padding: 0.85rem 1rem; border-radius: 6px; margin-bottom: 1rem;
+}
+</style>
 <div class="page-header">
     <h1>📝 Register New Asylum Seeker</h1>
     <p class="page-subtitle">Capture all required information. System will automatically assess eligibility and flag risk factors.</p>
 </div>
+{% if field_errors %}
+<div class="register-error">
+    <strong>This case was not created.</strong>
+    {% for message in field_errors.values() %}
+    <div>{{ message }}</div>
+    {% endfor %}
+</div>
+{% endif %}
 
 <!-- Legal disclaimer -->
 <div class="info-box info-legal">
@@ -36,11 +53,13 @@
             <div class="form-grid">
                 <div class="form-group">
                     <label class="form-label required">First Name(s)</label>
-                    <input type="text" name="first_name" id="first_name" class="form-input" value="{{ data.get('first_name','') }}" required placeholder="As per identity document" onblur="checkDuplicate()">
+                    <input type="text" name="first_name" id="first_name" class="form-input {% if field_errors.get('first_name') %}input-invalid{% endif %}" value="{{ data.get('first_name','') }}" required placeholder="As per identity document" onblur="checkDuplicate()">
+                    {% if field_errors.get('first_name') %}<div class="field-error">{{ field_errors.first_name }}</div>{% endif %}
                 </div>
                 <div class="form-group">
                     <label class="form-label required">Last Name / Surname</label>
-                    <input type="text" name="last_name" id="last_name" class="form-input" value="{{ data.get('last_name','') }}" required placeholder="Family name" onblur="checkDuplicate()">
+                    <input type="text" name="last_name" id="last_name" class="form-input {% if field_errors.get('last_name') %}input-invalid{% endif %}" value="{{ data.get('last_name','') }}" required placeholder="Family name" onblur="checkDuplicate()">
+                    {% if field_errors.get('last_name') %}<div class="field-error">{{ field_errors.last_name }}</div>{% endif %}
                 </div>
 
                 <!-- Duplicate warning panel -->
@@ -63,30 +82,33 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label">Date of Birth</label>
-                    <input type="date" name="date_of_birth" class="form-input" value="{{ data.get('date_of_birth','') }}" onblur="checkDuplicate()">
+                    <input type="date" name="date_of_birth" class="form-input {% if field_errors.get('date_of_birth') %}input-invalid{% endif %}" value="{{ data.get('date_of_birth','') }}" onblur="checkDuplicate()">
+                    {% if field_errors.get('date_of_birth') %}<div class="field-error">{{ field_errors.date_of_birth }}</div>{% endif %}
                 </div>
                 <div class="form-group">
                     <label class="form-label required">Gender</label>
-                    <select name="gender" class="form-input" required>
+                    <select name="gender" class="form-input {% if field_errors.get('gender') %}input-invalid{% endif %}" required>
                         <option value="">— Select —</option>
                         <option value="Male" {% if data.get('gender')=='Male' %}selected{% endif %}>Male</option>
                         <option value="Female" {% if data.get('gender')=='Female' %}selected{% endif %}>Female</option>
                         <option value="Non-binary" {% if data.get('gender')=='Non-binary' %}selected{% endif %}>Non-binary / Other</option>
                     </select>
+                    {% if field_errors.get('gender') %}<div class="field-error">{{ field_errors.gender }}</div>{% endif %}
                 </div>
                 <div class="form-group">
                     <label class="form-label">Marital Status</label>
                     <select name="marital_status" class="form-input">
                         <option value="">— Select —</option>
-                        <option value="Single">Single</option>
-                        <option value="Married">Married</option>
-                        <option value="Divorced">Divorced</option>
-                        <option value="Widowed">Widowed</option>
+                        <option value="Single" {% if data.get('marital_status')=='Single' %}selected{% endif %}>Single</option>
+                        <option value="Married" {% if data.get('marital_status')=='Married' %}selected{% endif %}>Married</option>
+                        <option value="Divorced" {% if data.get('marital_status')=='Divorced' %}selected{% endif %}>Divorced</option>
+                        <option value="Widowed" {% if data.get('marital_status')=='Widowed' %}selected{% endif %}>Widowed</option>
                     </select>
                 </div>
                 <div class="form-group">
                     <label class="form-label required">Nationality (as stated)</label>
-                    <input type="text" name="nationality" class="form-input" value="{{ data.get('nationality','') }}" required placeholder="e.g. Zimbabwean, Somali">
+                    <input type="text" name="nationality" class="form-input {% if field_errors.get('nationality') %}input-invalid{% endif %}" value="{{ data.get('nationality','') }}" required placeholder="e.g. Zimbabwean, Somali">
+                    {% if field_errors.get('nationality') %}<div class="field-error">{{ field_errors.nationality }}</div>{% endif %}
                 </div>
                 <div class="form-group">
                     <label class="form-label">Ethnicity / Tribe</label>
@@ -96,13 +118,13 @@
                     <label class="form-label">Religion</label>
                     <select name="religion" class="form-input">
                         <option value="">— Select —</option>
-                        <option value="Christianity">Christianity</option>
-                        <option value="Islam">Islam</option>
-                        <option value="Hinduism">Hinduism</option>
-                        <option value="Judaism">Judaism</option>
-                        <option value="Traditional">Traditional / Indigenous</option>
-                        <option value="None">None / Secular</option>
-                        <option value="Other">Other</option>
+                        <option value="Christianity" {% if data.get('religion')=='Christianity' %}selected{% endif %}>Christianity</option>
+                        <option value="Islam" {% if data.get('religion')=='Islam' %}selected{% endif %}>Islam</option>
+                        <option value="Hinduism" {% if data.get('religion')=='Hinduism' %}selected{% endif %}>Hinduism</option>
+                        <option value="Judaism" {% if data.get('religion')=='Judaism' %}selected{% endif %}>Judaism</option>
+                        <option value="Traditional" {% if data.get('religion')=='Traditional' %}selected{% endif %}>Traditional / Indigenous</option>
+                        <option value="None" {% if data.get('religion')=='None' %}selected{% endif %}>None / Secular</option>
+                        <option value="Other" {% if data.get('religion')=='Other' %}selected{% endif %}>Other</option>
                     </select>
                 </div>
                 <div class="form-group form-group-full">
@@ -140,7 +162,7 @@
             <div class="form-grid">
                 <div class="form-group form-group-full">
                     <label class="form-label required">Country of Origin</label>
-                    <select name="country_code" id="countrySelect" class="form-input" required onchange="loadCountryIntel(this.value)">
+                    <select name="country_code" id="countrySelect" class="form-input {% if field_errors.get('country_code') %}input-invalid{% endif %}" required onchange="loadCountryIntel(this.value)">
                         <option value="">— Select Country —</option>
                         {% for code, info in countries.countries.items() | sort(attribute='1.name') %}
                         <option value="{{ code }}"
@@ -151,47 +173,49 @@
                         </option>
                         {% endfor %}
                     </select>
+                    {% if field_errors.get('country_code') %}<div class="field-error">{{ field_errors.country_code }}</div>{% endif %}
                     <div class="form-hint">Select the country the applicant claims to have fled from.</div>
                 </div>
                 <div class="form-group">
                     <label class="form-label required">Date of Arrival in South Africa</label>
-                    <input type="date" name="date_of_arrival" class="form-input" value="{{ data.get('date_of_arrival','') }}" required>
+                    <input type="date" name="date_of_arrival" class="form-input {% if field_errors.get('date_of_arrival') %}input-invalid{% endif %}" value="{{ data.get('date_of_arrival','') }}" required>
+                    {% if field_errors.get('date_of_arrival') %}<div class="field-error">{{ field_errors.date_of_arrival }}</div>{% endif %}
                 </div>
                 <div class="form-group">
                     <label class="form-label">Port / Point of Entry</label>
                     <select name="port_of_entry" class="form-input">
                         <option value="">— Select —</option>
                         <optgroup label="Land Borders">
-                            <option value="Beit Bridge (ZW)">Beit Bridge (Zimbabwe)</option>
-                            <option value="Lebombo (MZ)">Lebombo (Mozambique)</option>
-                            <option value="Oshoek (SZ)">Oshoek (Eswatini)</option>
-                            <option value="Maseru Bridge (LS)">Maseru Bridge (Lesotho)</option>
-                            <option value="Kopfontein (BW)">Kopfontein (Botswana)</option>
-                            <option value="Nakop (NA)">Nakop (Namibia)</option>
-                            <option value="Illegal crossing">Illegal / Undocumented Crossing</option>
+                            <option value="Beit Bridge (ZW)" {% if data.get('port_of_entry')=='Beit Bridge (ZW)' %}selected{% endif %}>Beit Bridge (Zimbabwe)</option>
+                            <option value="Lebombo (MZ)" {% if data.get('port_of_entry')=='Lebombo (MZ)' %}selected{% endif %}>Lebombo (Mozambique)</option>
+                            <option value="Oshoek (SZ)" {% if data.get('port_of_entry')=='Oshoek (SZ)' %}selected{% endif %}>Oshoek (Eswatini)</option>
+                            <option value="Maseru Bridge (LS)" {% if data.get('port_of_entry')=='Maseru Bridge (LS)' %}selected{% endif %}>Maseru Bridge (Lesotho)</option>
+                            <option value="Kopfontein (BW)" {% if data.get('port_of_entry')=='Kopfontein (BW)' %}selected{% endif %}>Kopfontein (Botswana)</option>
+                            <option value="Nakop (NA)" {% if data.get('port_of_entry')=='Nakop (NA)' %}selected{% endif %}>Nakop (Namibia)</option>
+                            <option value="Illegal crossing" {% if data.get('port_of_entry')=='Illegal crossing' %}selected{% endif %}>Illegal / Undocumented Crossing</option>
                         </optgroup>
                         <optgroup label="Airports">
-                            <option value="OR Tambo International">OR Tambo International (JHB)</option>
-                            <option value="Cape Town International">Cape Town International</option>
-                            <option value="King Shaka International">King Shaka International (DBN)</option>
+                            <option value="OR Tambo International" {% if data.get('port_of_entry')=='OR Tambo International' %}selected{% endif %}>OR Tambo International (JHB)</option>
+                            <option value="Cape Town International" {% if data.get('port_of_entry')=='Cape Town International' %}selected{% endif %}>Cape Town International</option>
+                            <option value="King Shaka International" {% if data.get('port_of_entry')=='King Shaka International' %}selected{% endif %}>King Shaka International (DBN)</option>
                         </optgroup>
                         <optgroup label="Sea Ports">
-                            <option value="Port of Durban">Port of Durban</option>
-                            <option value="Port of Cape Town">Port of Cape Town</option>
+                            <option value="Port of Durban" {% if data.get('port_of_entry')=='Port of Durban' %}selected{% endif %}>Port of Durban</option>
+                            <option value="Port of Cape Town" {% if data.get('port_of_entry')=='Port of Cape Town' %}selected{% endif %}>Port of Cape Town</option>
                         </optgroup>
-                        <option value="Unknown">Unknown / Not disclosed</option>
+                        <option value="Unknown" {% if data.get('port_of_entry')=='Unknown' %}selected{% endif %}>Unknown / Not disclosed</option>
                     </select>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Method of Entry</label>
                     <select name="entry_method" class="form-input">
                         <option value="">— Select —</option>
-                        <option value="Illegal crossing">Illegal crossing (undocumented)</option>
-                        <option value="Visitor visa">Visitor visa (later overstayed)</option>
-                        <option value="Visa overstay">Visa overstay</option>
-                        <option value="Asylum visa">Asylum seeker permit</option>
-                        <option value="Transit">Transit (airport)</option>
-                        <option value="Other">Other</option>
+                        <option value="Illegal crossing" {% if data.get('entry_method')=='Illegal crossing' %}selected{% endif %}>Illegal crossing (undocumented)</option>
+                        <option value="Visitor visa" {% if data.get('entry_method')=='Visitor visa' %}selected{% endif %}>Visitor visa (later overstayed)</option>
+                        <option value="Visa overstay" {% if data.get('entry_method')=='Visa overstay' %}selected{% endif %}>Visa overstay</option>
+                        <option value="Asylum visa" {% if data.get('entry_method')=='Asylum visa' %}selected{% endif %}>Asylum seeker permit</option>
+                        <option value="Transit" {% if data.get('entry_method')=='Transit' %}selected{% endif %}>Transit (airport)</option>
+                        <option value="Other" {% if data.get('entry_method')=='Other' %}selected{% endif %}>Other</option>
                     </select>
                 </div>
             </div>
@@ -208,14 +232,14 @@
                         <label class="form-label">Did the applicant travel through other countries before reaching South Africa?</label>
                         <div class="radio-group">
                             <label class="radio-label">
-                                <input type="radio" name="traveled_through_safe_countries" value="1" id="safe_yes" onchange="toggleSafeCountries(true)"> Yes
+                                <input type="radio" name="traveled_through_safe_countries" value="1" id="safe_yes" {% if data.get('traveled_through_safe_countries')=='1' %}checked{% endif %} onchange="toggleSafeCountries(true)"> Yes
                             </label>
                             <label class="radio-label">
-                                <input type="radio" name="traveled_through_safe_countries" value="0" id="safe_no" checked onchange="toggleSafeCountries(false)"> No
+                                <input type="radio" name="traveled_through_safe_countries" value="0" id="safe_no" {% if data.get('traveled_through_safe_countries','0')!='1' %}checked{% endif %} onchange="toggleSafeCountries(false)"> No
                             </label>
                         </div>
                     </div>
-                    <div class="form-group form-group-full hidden" id="safeCountriesField">
+                    <div class="form-group form-group-full {% if data.get('traveled_through_safe_countries')!='1' %}hidden{% endif %}" id="safeCountriesField">
                         <label class="form-label">List countries traveled through (in order)</label>
                         <input type="text" name="safe_countries_traveled" class="form-input" value="{{ data.get('safe_countries_traveled','') }}"
                                placeholder="e.g. Kenya, Tanzania, Zambia, Zimbabwe">
@@ -243,27 +267,31 @@
             <div class="form-grid">
                 <div class="form-group form-group-full">
                     <label class="form-label required">Primary Reason for Asylum Claim</label>
-                    <select name="persecution_type" id="persecutionType" class="form-input" required onchange="checkPersecutionType(this.value)">
+                    <select name="persecution_type" id="persecutionType" class="form-input {% if field_errors.get('persecution_type') %}input-invalid{% endif %}" required onchange="checkPersecutionType(this.value)">
                         <option value="">— Select Ground —</option>
                         {% for key, pt in countries.persecution_types.items() %}
                         <option value="{{ key }}"
+                            {% if data.get('persecution_type')==key %}selected{% endif %}
                             data-valid="{{ 'true' if pt.valid else 'false' }}"
                             data-desc="{{ pt.description }}">
                             {{ pt.label }} {% if not pt.valid %}⛔ NOT VALID{% endif %}
                         </option>
                         {% endfor %}
                     </select>
+                    {% if field_errors.get('persecution_type') %}<div class="field-error">{{ field_errors.persecution_type }}</div>{% endif %}
                     <div id="persecutionWarning" class="form-hint"></div>
                 </div>
                 <div class="form-group form-group-full">
                     <label class="form-label required">Brief Reason (officer's summary)</label>
-                    <input type="text" name="reason_for_claim" class="form-input" value="{{ data.get('reason_for_claim','') }}" required
+                    <input type="text" name="reason_for_claim" class="form-input {% if field_errors.get('reason_for_claim') %}input-invalid{% endif %}" value="{{ data.get('reason_for_claim','') }}" required
                            placeholder="e.g. Fleeing Al-Shabaab threats, ethnic persecution in Darfur">
+                    {% if field_errors.get('reason_for_claim') %}<div class="field-error">{{ field_errors.reason_for_claim }}</div>{% endif %}
                 </div>
                 <div class="form-group form-group-full">
                     <label class="form-label required">Detailed Claim Narrative</label>
-                    <textarea name="claim_narrative" class="form-input form-textarea" rows="7"
+                    <textarea name="claim_narrative" class="form-input form-textarea {% if field_errors.get('claim_narrative') %}input-invalid{% endif %}" rows="7" required
                               placeholder="Record the applicant's full account of events that led to them fleeing. Include dates, locations, names of persecutors if known, specific incidents...">{{ data.get('claim_narrative','') }}</textarea>
+                    {% if field_errors.get('claim_narrative') %}<div class="field-error">{{ field_errors.claim_narrative }}</div>{% endif %}
                     <div class="form-hint">Minimum 100 words recommended. Vague narratives score negatively.</div>
                 </div>
                 <div class="form-group form-group-full">
@@ -281,15 +309,15 @@
                     <div class="form-group">
                         <label class="form-label">Does the applicant have dependants?</label>
                         <div class="radio-group">
-                            <label class="radio-label"><input type="radio" name="has_dependants" value="1" onchange="toggleDependants(true)"> Yes</label>
-                            <label class="radio-label"><input type="radio" name="has_dependants" value="0" checked onchange="toggleDependants(false)"> No</label>
+                            <label class="radio-label"><input type="radio" name="has_dependants" value="1" {% if data.get('has_dependants')=='1' %}checked{% endif %} onchange="toggleDependants(true)"> Yes</label>
+                            <label class="radio-label"><input type="radio" name="has_dependants" value="0" {% if data.get('has_dependants','0')!='1' %}checked{% endif %} onchange="toggleDependants(false)"> No</label>
                         </div>
                     </div>
-                    <div class="form-group hidden" id="dependantsFields">
+                    <div class="form-group {% if data.get('has_dependants')!='1' %}hidden{% endif %}" id="dependantsFields">
                         <label class="form-label">Number of Dependants</label>
                         <input type="number" name="dependants_count" class="form-input" min="1" max="20" value="{{ data.get('dependants_count', 0) }}">
                     </div>
-                    <div class="form-group form-group-full hidden" id="dependantsDetailsField">
+                    <div class="form-group form-group-full {% if data.get('has_dependants')!='1' %}hidden{% endif %}" id="dependantsDetailsField">
                         <label class="form-label">Dependants Details (names, ages, relationship)</label>
                         <textarea name="dependants_details" class="form-input" rows="3" placeholder="e.g. Wife Fatima (32), Son Ali (7), Daughter Amina (4)">{{ data.get('dependants_details','') }}</textarea>
                     </div>
@@ -303,11 +331,11 @@
                     <div class="form-group">
                         <label class="form-label">Any significant medical conditions?</label>
                         <div class="radio-group">
-                            <label class="radio-label"><input type="radio" name="has_medical_conditions" value="1" onchange="document.getElementById('medicalField').classList.remove('hidden')"> Yes</label>
-                            <label class="radio-label"><input type="radio" name="has_medical_conditions" value="0" checked onchange="document.getElementById('medicalField').classList.add('hidden')"> No</label>
+                            <label class="radio-label"><input type="radio" name="has_medical_conditions" value="1" {% if data.get('has_medical_conditions')=='1' %}checked{% endif %} onchange="document.getElementById('medicalField').classList.remove('hidden')"> Yes</label>
+                            <label class="radio-label"><input type="radio" name="has_medical_conditions" value="0" {% if data.get('has_medical_conditions','0')!='1' %}checked{% endif %} onchange="document.getElementById('medicalField').classList.add('hidden')"> No</label>
                         </div>
                     </div>
-                    <div class="form-group hidden" id="medicalField">
+                    <div class="form-group {% if data.get('has_medical_conditions')!='1' %}hidden{% endif %}" id="medicalField">
                         <label class="form-label">Medical Details</label>
                         <textarea name="medical_details" class="form-input" rows="2" placeholder="Describe conditions and current treatment">{{ data.get('medical_details','') }}</textarea>
                     </div>
@@ -328,8 +356,8 @@
                 <div class="form-group">
                     <label class="form-label">Does applicant have a valid passport?</label>
                     <div class="radio-group">
-                        <label class="radio-label"><input type="radio" name="has_passport" value="1"> Yes</label>
-                        <label class="radio-label"><input type="radio" name="has_passport" value="0" checked> No</label>
+                        <label class="radio-label"><input type="radio" name="has_passport" value="1" {% if data.get('has_passport')=='1' %}checked{% endif %}> Yes</label>
+                        <label class="radio-label"><input type="radio" name="has_passport" value="0" {% if data.get('has_passport','0')!='1' %}checked{% endif %}> No</label>
                     </div>
                 </div>
                 <div class="form-group">
@@ -339,8 +367,8 @@
                 <div class="form-group">
                     <label class="form-label">National ID / Other Document?</label>
                     <div class="radio-group">
-                        <label class="radio-label"><input type="radio" name="has_id_document" value="1"> Yes</label>
-                        <label class="radio-label"><input type="radio" name="has_id_document" value="0" checked> No</label>
+                        <label class="radio-label"><input type="radio" name="has_id_document" value="1" {% if data.get('has_id_document')=='1' %}checked{% endif %}> Yes</label>
+                        <label class="radio-label"><input type="radio" name="has_id_document" value="0" {% if data.get('has_id_document','0')!='1' %}checked{% endif %}> No</label>
                     </div>
                 </div>
                 <div class="form-group form-group-full">
@@ -353,15 +381,15 @@
                 <div class="form-group">
                     <label class="form-label">Fingerprints Taken?</label>
                     <div class="radio-group">
-                        <label class="radio-label"><input type="radio" name="fingerprint_taken" value="1"> Yes</label>
-                        <label class="radio-label"><input type="radio" name="fingerprint_taken" value="0" checked> No / Pending</label>
+                        <label class="radio-label"><input type="radio" name="fingerprint_taken" value="1" {% if data.get('fingerprint_taken')=='1' %}checked{% endif %}> Yes</label>
+                        <label class="radio-label"><input type="radio" name="fingerprint_taken" value="0" {% if data.get('fingerprint_taken','0')!='1' %}checked{% endif %}> No / Pending</label>
                     </div>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Photograph Taken?</label>
                     <div class="radio-group">
-                        <label class="radio-label"><input type="radio" name="photo_taken" value="1"> Yes</label>
-                        <label class="radio-label"><input type="radio" name="photo_taken" value="0" checked> No / Pending</label>
+                        <label class="radio-label"><input type="radio" name="photo_taken" value="1" {% if data.get('photo_taken')=='1' %}checked{% endif %}> Yes</label>
+                        <label class="radio-label"><input type="radio" name="photo_taken" value="0" {% if data.get('photo_taken','0')!='1' %}checked{% endif %}> No / Pending</label>
                     </div>
                 </div>
 
@@ -370,11 +398,11 @@
                     <label class="form-label">Employment Status in Country of Origin</label>
                     <select name="employment_status" class="form-input">
                         <option value="">— Select —</option>
-                        <option value="Employed">Employed</option>
-                        <option value="Self-employed">Self-employed</option>
-                        <option value="Student">Student</option>
-                        <option value="Unemployed">Unemployed</option>
-                        <option value="Other">Other</option>
+                        <option value="Employed" {% if data.get('employment_status')=='Employed' %}selected{% endif %}>Employed</option>
+                        <option value="Self-employed" {% if data.get('employment_status')=='Self-employed' %}selected{% endif %}>Self-employed</option>
+                        <option value="Student" {% if data.get('employment_status')=='Student' %}selected{% endif %}>Student</option>
+                        <option value="Unemployed" {% if data.get('employment_status')=='Unemployed' %}selected{% endif %}>Unemployed</option>
+                        <option value="Other" {% if data.get('employment_status')=='Other' %}selected{% endif %}>Other</option>
                     </select>
                 </div>
                 <div class="form-group">
@@ -615,6 +643,19 @@ function validateSubmit() {
         return false;
     }
     return true;
+}
+
+const fieldSteps = {
+    first_name: 1, last_name: 1, date_of_birth: 1, gender: 1, nationality: 1,
+    country_code: 2, date_of_arrival: 2,
+    persecution_type: 3, reason_for_claim: 3, claim_narrative: 3
+};
+const failedFields = {{ (field_errors|default({}, true)).keys()|list|tojson }};
+if (failedFields.length) {
+    const name = failedFields[0];
+    showStep(fieldSteps[name] || 1);
+    const field = document.querySelector(`[name="${name}"]`);
+    if (field) field.focus();
 }
 </script>
 {% endblock %}
