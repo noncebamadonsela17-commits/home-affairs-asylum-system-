@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+{% block title %}Interview Scheduler — SA Home Affairs{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>🎙️ Interview Scheduler</h1>
+        <p class="page-subtitle">Book and manage asylum seeker interview appointments</p>
+    </div>
+    <button class="btn btn-primary" onclick="document.getElementById('bookModal').classList.remove('hidden')">
+        + Book New Interview
+    </button>
+</div>
+
+<!-- Stats row -->
+<div class="stats-grid" style="grid-template-columns: repeat(5,1fr)">
+    <div class="stat-card stat-interview">
+        <div class="stat-icon">📅</div>
+        <div class="stat-value">{{ stats.total }}</div>
+        <div class="stat-label">Total Interviews</div>
+    </div>
+    <div class="stat-card stat-pending">
+        <div class="stat-icon">⏳</div>
+        <div class="stat-value">{{ stats.scheduled }}</div>
+        <div class="stat-label">Scheduled</div>
+    </div>
+    <div class="stat-card stat-approved">
+        <div class="stat-icon">✅</div>
+        <div class="stat-value">{{ stats.completed }}</div>
+        <div class="stat-label">Completed</div>
+    </div>
+    <div class="stat-card stat-rejected">
+        <div class="stat-icon">❌</div>
+        <div class="stat-value">{{ stats.no_show }}</div>
+        <div class="stat-label">No Show</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon">📆</div>
+        <div class="stat-value">{{ stats.today }}</div>
+        <div class="stat-label">Today</div>
+    </div>
+</div>
+
+<!-- Today's Interviews -->
+{% if today_interviews %}
+<div class="card">
+    <div class="card-header">
+        <h3>📆 Today's Interviews — {{ today_date }}</h3>
+        <span class="badge-count">{{ today_interviews | length }}</span>
+    </div>
+    <div class="today-interviews">
+        {% for iv in today_interviews %}
+        <div class="today-card {% if iv.status == 'Completed' %}today-done{% elif iv.status == 'No Show' %}today-noshow{% endif %}">
+            <div class="today-time">{{ iv.interview_time }}</div>
+            <div class="today-info">
+                <div class="today-name">{{ iv.first_name }} {{ iv.last_name }}</div>
+                <div class="today-case">{{ iv.case_number }} — {{ iv.country_of_origin }}</div>
+                <div class="today-meta">Officer: {{ iv.officer or 'Unassigned' }} | {{ iv.location }}</div>
+            </div>
+            <div class="today-status">
+                <span class="status-badge">{{ iv.status }}</span>
+                <a href="{{ url_for('interview_detail', interview_id=iv.id) }}" class="btn btn-xs btn-primary" style="margin-top:0.3rem">Manage</a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Upcoming Interviews -->
+<div class="card">
+    <div class="card-header">
+        <h3>📋 All Interviews</h3>
+        <div style="display:flex;gap:0.5rem">
+            <select id="filterStatus" class="form-input" style="width:160px" onchange="filterTable()">
+                <option value="">All Statuses</option>
+                <option value="Scheduled">Scheduled</option>
+                <option value="Completed">Completed</option>
+                <option value="No Show">No Show</option>
+                <option value="Rescheduled">Rescheduled</option>
+                <option value="Cancelled">Cancelled</option>
+            </select>
+        </div>
+    </div>
+    {% if interviews %}
+    <div class="table-wrapper">
+        <table class="data-table" id="interviewTable">
+            <thead>
+                <tr>
+                    <th>Date & Time</th>
+                    <th>Case Number</th>
+                    <th>Applicant</th>
+                    <th>Country</th>
+                    <th>Officer</th>
+                    <th>Location</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for iv in interviews %}
+                <tr data-status="{{ iv.status }}">
+                    <td>
+                        <div style="font-weight:600">{{ iv.interview_date }}</div>
+                        <div style="font-size:0.8rem;color:var(--text-muted)">{{ iv.interview_time }}</div>
+                    </td>
+                    <td><a href="{{ url_for('case_detail', case_number=iv.case_number) }}" class="case-num">{{ iv.case_number }}</a></td>
+                    <td>
+                        <div style="font-weight:600">{{ iv.first_name }} {{ iv.last_name }}</div>
+                        <div style="font-size:0.78rem;color:var(--text-muted)">{{ iv.nationality }}</div>
+                    </td>
+                    <td>{{ iv.country_of_origin }}</td>
+                    <td>{{ iv.officer or '—' }}</td>
+                    <td style="font-size:0.82rem">{{ iv.location }}</td>
+                    <td>
+                        <span class="iv-status iv-{{ iv.status | lower | replace(' ','-') }}">{{ iv.status }}</span>
+                    </td>
+                    <td>
+                        <a href="{{ url_for('interview_detail', interview_id=iv.id) }}" class="btn btn-xs btn-primary">Manage</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-icon">📅</div>
+        <p>No interviews scheduled yet.</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- ===== BOOK INTERVIEW MODAL ===== -->
+<div class="modal-overlay hidden" id="bookModal">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3>📅 Book New Interview</h3>
+            <button class="modal-close" onclick="document.getElementById('bookModal').classList.add('hidden')">✕</button>
+        </div>
+        <form method="POST" action="{{ url_for('book_interview') }}" class="modal-body">
+            <div class="form-group">
+                <label class="form-label required">Case Number</label>
+                <input type="text" name="case_number" class="form-input" required
+                       placeholder="e.g. SA-ASY-2026-000001"
+                       list="case-datalist">
+                <datalist id="case-datalist">
+                    {% for c in pending_cases %}
+                    <option value="{{ c.case_number }}">{{ c.case_number }} — {{ c.first_name }} {{ c.last_name }}</option>
+                    {% endfor %}
+                </datalist>
+                <div class="form-hint">Start typing to search pending cases</div>
+            </div>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label class="form-label required">Interview Date</label>
+                    <input type="date" name="interview_date" class="form-input" required
+                           min="{{ min_date }}">
+                </div>
+                <div class="form-group">
+                    <label class="form-label required">Time</label>
+                    <select name="interview_time" class="form-input" required>
+                        <option value="">— Select Time —</option>
+                        <option value="08:00">08:00</option>
+                        <option value="08:30">08:30</option>
+                        <option value="09:00">09:00</option>
+                        <option value="09:30">09:30</option>
+                        <option value="10:00">10:00</option>
+                        <option value="10:30">10:30</option>
+                        <option value="11:00">11:00</option>
+                        <option value="11:30">11:30</option>
+                        <option value="13:00">13:00</option>
+                        <option value="13:30">13:30</option>
+                        <option value="14:00">14:00</option>
+                        <option value="14:30">14:30</option>
+                        <option value="15:00">15:00</option>
+                        <option value="15:30">15:30</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Assigned Officer</label>
+                <input type="text" name="officer" class="form-input"
+                       value="{{ session.get('user_full_name','') }}"
+                       placeholder="Officer name">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Location / Room</label>
+                <select name="location" class="form-input">
+                    <option value="Home Affairs Office - Interview Room 1">Interview Room 1</option>
+                    <option value="Home Affairs Office - Interview Room 2">Interview Room 2</option>
+                    <option value="Home Affairs Office - Interview Room 3">Interview Room 3</option>
+                    <option value="Remote (Video Call)">Remote (Video Call)</option>
+                    <option value="Detention Centre">Detention Centre</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Notes for Applicant / Officer</label>
+                <textarea name="notes" class="form-input" rows="2" placeholder="Any special instructions..."></textarea>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Send Notification to Applicant?</label>
+                <div class="radio-group">
+                    <label class="radio-label"><input type="radio" name="send_notification" value="1" checked> Yes (Email + SMS if configured)</label>
+                    <label class="radio-label"><input type="radio" name="send_notification" value="0"> No</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="document.getElementById('bookModal').classList.add('hidden')">Cancel</button>
+                <button type="submit" class="btn btn-primary">📅 Book Interview</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function filterTable() {
+    const status = document.getElementById('filterStatus').value;
+    document.querySelectorAll('#interviewTable tbody tr').forEach(row => {
+        const rowStatus = row.dataset.status;
+        row.style.display = (!status || rowStatus === status) ? '' : 'none';
+    });
+}
+</script>
+{% endblock %}
