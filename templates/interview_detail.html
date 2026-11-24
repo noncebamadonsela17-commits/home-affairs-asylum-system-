@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Interview #{{ interview.id }} — SA Home Affairs{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <a href="{{ url_for('interviews') }}" class="breadcrumb">← Back to Interviews</a>
+        <h1>🎙️ Interview #{{ interview.id }}</h1>
+        <p class="page-subtitle">{{ interview.case_number }} — {{ applicant.first_name }} {{ applicant.last_name if applicant else '' }}</p>
+    </div>
+    <span class="iv-status iv-{{ interview.status | lower | replace(' ','-') }}" style="font-size:1rem;padding:8px 20px">{{ interview.status }}</span>
+</div>
+
+<div class="detail-layout">
+    <div class="detail-main">
+        <!-- Interview Details -->
+        <div class="card">
+            <div class="card-header"><h3>📋 Interview Details</h3></div>
+            <div class="detail-grid">
+                <div class="detail-item"><span class="detail-key">Case Number</span><span class="detail-val"><code>{{ interview.case_number }}</code></span></div>
+                <div class="detail-item"><span class="detail-key">Date</span><span class="detail-val">{{ interview.interview_date }}</span></div>
+                <div class="detail-item"><span class="detail-key">Time</span><span class="detail-val">{{ interview.interview_time }}</span></div>
+                <div class="detail-item"><span class="detail-key">Officer</span><span class="detail-val">{{ interview.officer or '—' }}</span></div>
+                <div class="detail-item detail-full"><span class="detail-key">Location</span><span class="detail-val">{{ interview.location }}</span></div>
+                {% if interview.notes %}
+                <div class="detail-item detail-full"><span class="detail-key">Notes</span><span class="detail-val">{{ interview.notes }}</span></div>
+                {% endif %}
+                {% if interview.outcome %}
+                <div class="detail-item detail-full">
+                    <span class="detail-key">Interview Outcome</span>
+                    <div class="narrative-box">{{ interview.outcome }}</div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if applicant %}
+        <!-- Applicant Summary -->
+        <div class="card">
+            <div class="card-header">
+                <h3>👤 Applicant: {{ applicant.first_name }} {{ applicant.last_name }}</h3>
+                <a href="{{ url_for('case_detail', case_number=applicant.case_number) }}" class="btn btn-sm btn-outline">View Full Case</a>
+            </div>
+            <div class="detail-grid">
+                <div class="detail-item"><span class="detail-key">Nationality</span><span class="detail-val">{{ applicant.nationality }}</span></div>
+                <div class="detail-item"><span class="detail-key">Country of Origin</span><span class="detail-val">{{ applicant.country_of_origin }}</span></div>
+                <div class="detail-item"><span class="detail-key">Persecution Type</span><span class="detail-val">{{ applicant.persecution_type or '—' }}</span></div>
+                <div class="detail-item"><span class="detail-key">Eligibility Score</span>
+                    <span class="detail-val">
+                        <div class="score-bar-wrap">
+                            <div class="score-bar {% if applicant.eligibility_score >= 70 %}score-high{% elif applicant.eligibility_score >= 40 %}score-medium{% else %}score-low{% endif %}" style="width:{{ applicant.eligibility_score }}%"></div>
+                            <span class="score-val">{{ applicant.eligibility_score }}/100</span>
+                        </div>
+                    </span>
+                </div>
+                <div class="detail-item detail-full"><span class="detail-key">Claim Summary</span><span class="detail-val">{{ applicant.reason_for_claim }}</span></div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Sidebar Actions -->
+    <div class="detail-sidebar">
+        <div class="card">
+            <div class="card-header"><h3>⚡ Update Interview</h3></div>
+            <form method="POST" action="{{ url_for('update_interview', interview_id=interview.id) }}" class="action-form">
+                <div class="form-group">
+                    <label class="form-label">Status</label>
+                    <select name="status" class="form-input">
+                        <option value="Scheduled"    {% if interview.status == 'Scheduled'    %}selected{% endif %}>Scheduled</option>
+                        <option value="Completed"    {% if interview.status == 'Completed'    %}selected{% endif %}>Completed</option>
+                        <option value="No Show"      {% if interview.status == 'No Show'      %}selected{% endif %}>No Show</option>
+                        <option value="Rescheduled"  {% if interview.status == 'Rescheduled'  %}selected{% endif %}>Rescheduled</option>
+                        <option value="Cancelled"    {% if interview.status == 'Cancelled'    %}selected{% endif %}>Cancelled</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Interview Outcome / Notes</label>
+                    <textarea name="outcome" class="form-input" rows="5" placeholder="Record what was discussed, findings, credibility assessment...">{{ interview.outcome or '' }}</textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Reschedule Date (if needed)</label>
+                    <input type="date" name="new_date" class="form-input" value="{{ interview.interview_date }}">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Reschedule Time</label>
+                    <input type="time" name="new_time" class="form-input" value="{{ interview.interview_time }}">
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Update Interview</button>
+            </form>
+        </div>
+
+        {% if applicant %}
+        <div class="card">
+            <div class="card-header"><h3>📧 Notifications</h3></div>
+            <div style="padding:1.25rem;display:flex;flex-direction:column;gap:0.75rem">
+                <form method="POST" action="{{ url_for('send_notification_manual') }}">
+                    <input type="hidden" name="case_number" value="{{ interview.case_number }}">
+                    <input type="hidden" name="notification_type" value="interview_reminder">
+                    <input type="hidden" name="interview_id" value="{{ interview.id }}">
+                    <button type="submit" class="btn btn-outline btn-block">
+                        📧 Send Interview Reminder
+                    </button>
+                </form>
+                <div class="form-hint" style="text-align:center">
+                    {% if email_configured %}✅ Email configured{% else %}⚠️ Email not configured (see .env){% endif %}<br>
+                    {% if sms_configured %}✅ SMS configured{% else %}⚠️ SMS not configured (optional){% endif %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
