@@ -1,0 +1,5 @@
+Flask==3.0.3
+Werkzeug==3.0.3
+cryptography==43.0.3
+# Optional — uncomment to enable SMS
+# twilio==9.2.3
