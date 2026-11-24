@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block title %}Reports — SA Home Affairs{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>📈 Reports & Analytics</h1>
+    <p class="page-subtitle">Statistical overview of asylum applications — {{ now if now else '2026' }}</p>
+</div>
+
+<!-- Summary Stats -->
+<div class="stats-grid stats-grid-6">
+    <div class="stat-card stat-total">
+        <div class="stat-icon">📂</div>
+        <div class="stat-value">{{ stats.total }}</div>
+        <div class="stat-label">Total Cases</div>
+    </div>
+    <div class="stat-card stat-approved">
+        <div class="stat-icon">✅</div>
+        <div class="stat-value">{{ stats.approved }}</div>
+        <div class="stat-label">Approved</div>
+        {% if stats.total > 0 %}
+        <div class="stat-pct">{{ "%.0f"|format(stats.approved/stats.total*100) }}%</div>
+        {% endif %}
+    </div>
+    <div class="stat-card stat-rejected">
+        <div class="stat-icon">❌</div>
+        <div class="stat-value">{{ stats.rejected }}</div>
+        <div class="stat-label">Rejected</div>
+        {% if stats.total > 0 %}
+        <div class="stat-pct">{{ "%.0f"|format(stats.rejected/stats.total*100) }}%</div>
+        {% endif %}
+    </div>
+    <div class="stat-card stat-pending">
+        <div class="stat-icon">⏳</div>
+        <div class="stat-value">{{ stats.pending }}</div>
+        <div class="stat-label">Pending</div>
+    </div>
+    <div class="stat-card stat-high-risk">
+        <div class="stat-icon">🚨</div>
+        <div class="stat-value">{{ stats.high_risk }}</div>
+        <div class="stat-label">High Risk Cases</div>
+    </div>
+    <div class="stat-card stat-score">
+        <div class="stat-icon">📊</div>
+        <div class="stat-value">{{ "%.0f"|format(stats.avg_score) }}</div>
+        <div class="stat-label">Avg Eligibility Score</div>
+    </div>
+</div>
+
+<!-- Key Insight -->
+{% if stats.total > 0 %}
+<div class="insight-box">
+    <div class="insight-icon">💡</div>
+    <div class="insight-text">
+        <strong>Key Insight:</strong>
+        {{ stats.low_conflict_country }} out of {{ stats.total }} applicants ({{ "%.0f"|format(stats.low_conflict_country/stats.total*100) }}%)
+        have an eligibility score below 40, suggesting their claims are likely fraudulent or do not meet asylum criteria.
+        {% if stats.total > 0 %}
+        The overall average eligibility score is <strong>{{ "%.0f"|format(stats.avg_score) }}/100</strong>.
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Country Breakdown Table -->
+<div class="card">
+    <div class="card-header">
+        <h3>🌍 Applications by Country of Origin</h3>
+    </div>
+    {% if country_breakdown %}
+    <div class="table-wrapper">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Country</th>
+                    <th>Total Applications</th>
+                    <th>Approved</th>
+                    <th>Rejected</th>
+                    <th>Avg Score</th>
+                    <th>Share</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in country_breakdown %}
+                <tr>
+                    <td><strong>{{ c.country_of_origin }}</strong></td>
+                    <td>{{ c.total }}</td>
+                    <td><span class="text-success">{{ c.approved }}</span></td>
+                    <td><span class="text-danger">{{ c.rejected }}</span></td>
+                    <td>
+                        <div class="score-bar-wrap">
+                            <div class="score-bar {% if c.avg_score >= 70 %}score-high{% elif c.avg_score >= 40 %}score-medium{% else %}score-low{% endif %}"
+                                 style="width: {{ c.avg_score or 0 }}%"></div>
+                            <span class="score-val">{{ "%.0f"|format(c.avg_score or 0) }}</span>
+                        </div>
+                    </td>
+                    <td>
+                        {% if stats.total > 0 %}
+                        <div class="mini-bar-wrap">
+                            <div class="mini-bar" style="width: {{ (c.total / stats.total * 100)|int }}%"></div>
+                            <span>{{ "%.0f"|format(c.total / stats.total * 100) }}%</span>
+                        </div>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="no-data">No data available.</div>
+    {% endif %}
+</div>
+
+<div class="charts-grid charts-grid-3">
+    <!-- Entry Points -->
+    <div class="chart-card">
+        <h3 class="chart-title">🛂 Entry Points</h3>
+        {% if entry_points %}
+        <canvas id="entryChart" height="220"></canvas>
+        {% else %}
+        <div class="no-data">No data</div>
+        {% endif %}
+    </div>
+
+    <!-- Gender Distribution -->
+    <div class="chart-card">
+        <h3 class="chart-title">👥 Gender Distribution</h3>
+        {% if gender_dist %}
+        <canvas id="genderChart" height="220"></canvas>
+        {% else %}
+        <div class="no-data">No data</div>
+        {% endif %}
+    </div>
+
+    <!-- Persecution Types -->
+    <div class="chart-card">
+        <h3 class="chart-title">⚖️ Persecution Types Claimed</h3>
+        {% if persecution_dist %}
+        <canvas id="persecutionChart" height="220"></canvas>
+        {% else %}
+        <div class="no-data">No data</div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Monthly Trend -->
+{% if monthly_trend %}
+<div class="card">
+    <div class="card-header"><h3>📅 Monthly Application Trend</h3></div>
+    <div class="table-wrapper">
+        <table class="data-table">
+            <thead><tr><th>Month</th><th>Registered</th><th>Approved</th></tr></thead>
+            <tbody>
+                {% for m in monthly_trend %}
+                <tr>
+                    <td>{{ m.month }}</td>
+                    <td>{{ m.registered }}</td>
+                    <td><span class="text-success">{{ m.approved }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+{% if entry_points %}
+new Chart(document.getElementById('entryChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+        labels: [{% for e in entry_points %}'{{ e.port_of_entry | truncate(20, True, "...") }}'{% if not loop.last %},{% endif %}{% endfor %}],
+        datasets: [{ label: 'Count', data: [{% for e in entry_points %}{{ e.count }}{% if not loop.last %},{% endif %}{% endfor %}],
+            backgroundColor: '#006B3F', borderRadius: 4 }]
+    },
+    options: { responsive:true, indexAxis:'y', plugins:{legend:{display:false}}, scales:{x:{beginAtZero:true}} }
+});
+{% endif %}
+
+{% if gender_dist %}
+new Chart(document.getElementById('genderChart').getContext('2d'), {
+    type: 'doughnut',
+    data: {
+        labels: [{% for g in gender_dist %}'{{ g.gender or "Unknown" }}'{% if not loop.last %},{% endif %}{% endfor %}],
+        datasets: [{ data: [{% for g in gender_dist %}{{ g.count }}{% if not loop.last %},{% endif %}{% endfor %}],
+            backgroundColor: ['#006B3F','#FFB81C','#884EA0'], borderWidth:2 }]
+    },
+    options: { responsive:true, plugins:{legend:{position:'bottom'}} }
+});
+{% endif %}
+
+{% if persecution_dist %}
+new Chart(document.getElementById('persecutionChart').getContext('2d'), {
+    type: 'doughnut',
+    data: {
+        labels: [{% for p in persecution_dist %}'{{ p.persecution_type }}'{% if not loop.last %},{% endif %}{% endfor %}],
+        datasets: [{ data: [{% for p in persecution_dist %}{{ p.count }}{% if not loop.last %},{% endif %}{% endfor %}],
+            backgroundColor: ['#27ae60','#3498db','#e74c3c','#f39c12','#884ea0','#1abc9c','#e67e22'], borderWidth:2 }]
+    },
+    options: { responsive:true, plugins:{legend:{position:'bottom', labels:{font:{size:10}}}} }
+});
+{% endif %}
+</script>
+{% endblock %}
