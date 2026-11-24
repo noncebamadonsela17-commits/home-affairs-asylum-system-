@@ -1,0 +1,620 @@
+{% extends "base.html" %}
+{% block title %}Register Applicant — SA Home Affairs{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>📝 Register New Asylum Seeker</h1>
+    <p class="page-subtitle">Capture all required information. System will automatically assess eligibility and flag risk factors.</p>
+</div>
+
+<!-- Legal disclaimer -->
+<div class="info-box info-legal">
+    <strong>⚖️ Legal Basis:</strong> Registration is conducted under the <strong>Refugees Act 130 of 1998</strong> and the
+    <strong>1951 UN Refugee Convention</strong>. All information is classified and will be used solely for asylum determination purposes.
+    Providing false information is a criminal offence under South African law.
+</div>
+
+<!-- Multi-step form -->
+<div class="form-stepper" id="formStepper">
+    <div class="step-indicator">
+        <div class="step active" data-step="1">1<span>Personal Info</span></div>
+        <div class="step-line"></div>
+        <div class="step" data-step="2">2<span>Country & Entry</span></div>
+        <div class="step-line"></div>
+        <div class="step" data-step="3">3<span>Asylum Claim</span></div>
+        <div class="step-line"></div>
+        <div class="step" data-step="4">4<span>Documents & Bio</span></div>
+        <div class="step-line"></div>
+        <div class="step" data-step="5">5<span>Review</span></div>
+    </div>
+
+    <form method="POST" action="{{ url_for('register') }}" id="registrationForm">
+
+        <!-- ===== STEP 1: Personal Information ===== -->
+        <div class="form-step" id="step-1">
+            <h2 class="step-title">👤 Personal Information</h2>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label class="form-label required">First Name(s)</label>
+                    <input type="text" name="first_name" id="first_name" class="form-input" value="{{ data.get('first_name','') }}" required placeholder="As per identity document" onblur="checkDuplicate()">
+                </div>
+                <div class="form-group">
+                    <label class="form-label required">Last Name / Surname</label>
+                    <input type="text" name="last_name" id="last_name" class="form-input" value="{{ data.get('last_name','') }}" required placeholder="Family name" onblur="checkDuplicate()">
+                </div>
+
+                <!-- Duplicate warning panel -->
+                <div class="form-group-full {% if not duplicates %}hidden{% endif %}" id="duplicatePanel">
+                    <div class="duplicate-warning">
+                        <div class="duplicate-warning-title">A case with this name and date of birth, or this passport number, is already on file.</div>
+                        <div id="duplicateList">
+                            {% for d in duplicates or [] %}
+                            <div class="duplicate-item">
+                                <a href="{{ url_for('case_detail', case_number=d.case_number) }}" target="_blank">{{ d.case_number }}</a>
+                                <span>{{ d.first_name }} {{ d.last_name }} — {{ d.status }}</span>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <label class="checkbox-confirm">
+                            <input type="checkbox" name="confirm_duplicate" value="1" id="confirmDuplicate">
+                            I reviewed the existing case. Register this as a separate application.
+                        </label>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Date of Birth</label>
+                    <input type="date" name="date_of_birth" class="form-input" value="{{ data.get('date_of_birth','') }}" onblur="checkDuplicate()">
+                </div>
+                <div class="form-group">
+                    <label class="form-label required">Gender</label>
+                    <select name="gender" class="form-input" required>
+                        <option value="">— Select —</option>
+                        <option value="Male" {% if data.get('gender')=='Male' %}selected{% endif %}>Male</option>
+                        <option value="Female" {% if data.get('gender')=='Female' %}selected{% endif %}>Female</option>
+                        <option value="Non-binary" {% if data.get('gender')=='Non-binary' %}selected{% endif %}>Non-binary / Other</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Marital Status</label>
+                    <select name="marital_status" class="form-input">
+                        <option value="">— Select —</option>
+                        <option value="Single">Single</option>
+                        <option value="Married">Married</option>
+                        <option value="Divorced">Divorced</option>
+                        <option value="Widowed">Widowed</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label required">Nationality (as stated)</label>
+                    <input type="text" name="nationality" class="form-input" value="{{ data.get('nationality','') }}" required placeholder="e.g. Zimbabwean, Somali">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Ethnicity / Tribe</label>
+                    <input type="text" name="ethnicity" class="form-input" value="{{ data.get('ethnicity','') }}" placeholder="Optional">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Religion</label>
+                    <select name="religion" class="form-input">
+                        <option value="">— Select —</option>
+                        <option value="Christianity">Christianity</option>
+                        <option value="Islam">Islam</option>
+                        <option value="Hinduism">Hinduism</option>
+                        <option value="Judaism">Judaism</option>
+                        <option value="Traditional">Traditional / Indigenous</option>
+                        <option value="None">None / Secular</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div class="form-group form-group-full">
+                    <label class="form-label">Languages Spoken</label>
+                    <input type="text" name="languages_spoken" class="form-input" value="{{ data.get('languages_spoken','') }}" placeholder="e.g. English, Somali, Arabic">
+                </div>
+                <div class="form-group form-group-full">
+                    <label class="form-label">Current Address in South Africa</label>
+                    <input type="text" name="current_address" class="form-input" value="{{ data.get('current_address','') }}" placeholder="Where are they currently staying?">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Phone Number</label>
+                    <input type="tel" name="phone_number" class="form-input" value="{{ data.get('phone_number','') }}" placeholder="+27...">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Email Address</label>
+                    <input type="email" name="email" class="form-input" value="{{ data.get('email','') }}" placeholder="Optional">
+                </div>
+            </div>
+            <div class="step-nav">
+                <button type="button" class="btn btn-primary btn-next" onclick="nextStep(1)">Next: Country & Entry →</button>
+            </div>
+        </div>
+
+        <!-- ===== STEP 2: Country of Origin & Entry ===== -->
+        <div class="form-step hidden" id="step-2">
+            <h2 class="step-title">🌍 Country of Origin & Entry Information</h2>
+
+            <!-- Country intelligence panel -->
+            <div id="countryIntelPanel" class="intel-panel hidden">
+                <div class="intel-header">🛡️ Country Intelligence Assessment</div>
+                <div id="countryIntelContent"></div>
+            </div>
+
+            <div class="form-grid">
+                <div class="form-group form-group-full">
+                    <label class="form-label required">Country of Origin</label>
+                    <select name="country_code" id="countrySelect" class="form-input" required onchange="loadCountryIntel(this.value)">
+                        <option value="">— Select Country —</option>
+                        {% for code, info in countries.countries.items() | sort(attribute='1.name') %}
+                        <option value="{{ code }}"
+                            {% if data.get('country_code')==code %}selected{% endif %}
+                            data-conflict="{{ info.conflict_level }}"
+                            data-active="{{ 'yes' if info.conflict_active else 'no' }}">
+                            {{ info.name }} [{{ info.conflict_level }}]
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <div class="form-hint">Select the country the applicant claims to have fled from.</div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label required">Date of Arrival in South Africa</label>
+                    <input type="date" name="date_of_arrival" class="form-input" value="{{ data.get('date_of_arrival','') }}" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Port / Point of Entry</label>
+                    <select name="port_of_entry" class="form-input">
+                        <option value="">— Select —</option>
+                        <optgroup label="Land Borders">
+                            <option value="Beit Bridge (ZW)">Beit Bridge (Zimbabwe)</option>
+                            <option value="Lebombo (MZ)">Lebombo (Mozambique)</option>
+                            <option value="Oshoek (SZ)">Oshoek (Eswatini)</option>
+                            <option value="Maseru Bridge (LS)">Maseru Bridge (Lesotho)</option>
+                            <option value="Kopfontein (BW)">Kopfontein (Botswana)</option>
+                            <option value="Nakop (NA)">Nakop (Namibia)</option>
+                            <option value="Illegal crossing">Illegal / Undocumented Crossing</option>
+                        </optgroup>
+                        <optgroup label="Airports">
+                            <option value="OR Tambo International">OR Tambo International (JHB)</option>
+                            <option value="Cape Town International">Cape Town International</option>
+                            <option value="King Shaka International">King Shaka International (DBN)</option>
+                        </optgroup>
+                        <optgroup label="Sea Ports">
+                            <option value="Port of Durban">Port of Durban</option>
+                            <option value="Port of Cape Town">Port of Cape Town</option>
+                        </optgroup>
+                        <option value="Unknown">Unknown / Not disclosed</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Method of Entry</label>
+                    <select name="entry_method" class="form-input">
+                        <option value="">— Select —</option>
+                        <option value="Illegal crossing">Illegal crossing (undocumented)</option>
+                        <option value="Visitor visa">Visitor visa (later overstayed)</option>
+                        <option value="Visa overstay">Visa overstay</option>
+                        <option value="Asylum visa">Asylum seeker permit</option>
+                        <option value="Transit">Transit (airport)</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Safe Third Country Assessment -->
+            <div class="form-section">
+                <h3 class="section-title">🗺️ Safe Third Country Assessment</h3>
+                <div class="info-box info-warning">
+                    <strong>⚠️ Important:</strong> Under international law, asylum seekers must claim protection in the <strong>first safe country</strong> they reach.
+                    Travelling through multiple safe countries to reach South Africa may invalidate the claim.
+                </div>
+                <div class="form-grid">
+                    <div class="form-group form-group-full">
+                        <label class="form-label">Did the applicant travel through other countries before reaching South Africa?</label>
+                        <div class="radio-group">
+                            <label class="radio-label">
+                                <input type="radio" name="traveled_through_safe_countries" value="1" id="safe_yes" onchange="toggleSafeCountries(true)"> Yes
+                            </label>
+                            <label class="radio-label">
+                                <input type="radio" name="traveled_through_safe_countries" value="0" id="safe_no" checked onchange="toggleSafeCountries(false)"> No
+                            </label>
+                        </div>
+                    </div>
+                    <div class="form-group form-group-full hidden" id="safeCountriesField">
+                        <label class="form-label">List countries traveled through (in order)</label>
+                        <input type="text" name="safe_countries_traveled" class="form-input" value="{{ data.get('safe_countries_traveled','') }}"
+                               placeholder="e.g. Kenya, Tanzania, Zambia, Zimbabwe">
+                        <div class="form-hint danger-hint">⚠️ Each country listed will be assessed — a safe country without an asylum claim is a red flag.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="step-nav">
+                <button type="button" class="btn btn-outline" onclick="prevStep(2)">← Back</button>
+                <button type="button" class="btn btn-primary btn-next" onclick="nextStep(2)">Next: Asylum Claim →</button>
+            </div>
+        </div>
+
+        <!-- ===== STEP 3: Asylum Claim Details ===== -->
+        <div class="form-step hidden" id="step-3">
+            <h2 class="step-title">📜 Asylum Claim Details</h2>
+
+            <div class="info-box info-blue">
+                <strong>📋 1951 Refugee Convention:</strong> A valid asylum claim must show a <em>well-founded fear of persecution</em> based on:
+                <strong>Race, Religion, Nationality, Political Opinion</strong>, or <strong>Membership of a particular social group</strong>.
+                Economic hardship or poverty is NOT a valid asylum ground.
+            </div>
+
+            <div class="form-grid">
+                <div class="form-group form-group-full">
+                    <label class="form-label required">Primary Reason for Asylum Claim</label>
+                    <select name="persecution_type" id="persecutionType" class="form-input" required onchange="checkPersecutionType(this.value)">
+                        <option value="">— Select Ground —</option>
+                        {% for key, pt in countries.persecution_types.items() %}
+                        <option value="{{ key }}"
+                            data-valid="{{ 'true' if pt.valid else 'false' }}"
+                            data-desc="{{ pt.description }}">
+                            {{ pt.label }} {% if not pt.valid %}⛔ NOT VALID{% endif %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <div id="persecutionWarning" class="form-hint"></div>
+                </div>
+                <div class="form-group form-group-full">
+                    <label class="form-label required">Brief Reason (officer's summary)</label>
+                    <input type="text" name="reason_for_claim" class="form-input" value="{{ data.get('reason_for_claim','') }}" required
+                           placeholder="e.g. Fleeing Al-Shabaab threats, ethnic persecution in Darfur">
+                </div>
+                <div class="form-group form-group-full">
+                    <label class="form-label required">Detailed Claim Narrative</label>
+                    <textarea name="claim_narrative" class="form-input form-textarea" rows="7"
+                              placeholder="Record the applicant's full account of events that led to them fleeing. Include dates, locations, names of persecutors if known, specific incidents...">{{ data.get('claim_narrative','') }}</textarea>
+                    <div class="form-hint">Minimum 100 words recommended. Vague narratives score negatively.</div>
+                </div>
+                <div class="form-group form-group-full">
+                    <label class="form-label">Previous Asylum Applications (in other countries)</label>
+                    <input type="text" name="previous_asylum_apps" class="form-input" value="{{ data.get('previous_asylum_apps','') }}"
+                           placeholder="e.g. Applied in Kenya (rejected 2024), applied in Tanzania (rejected 2025)">
+                    <div class="form-hint">⚠️ Previous applications in other countries will negatively affect this assessment.</div>
+                </div>
+            </div>
+
+            <!-- Dependants -->
+            <div class="form-section">
+                <h3 class="section-title">👨‍👩‍👧 Dependants</h3>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Does the applicant have dependants?</label>
+                        <div class="radio-group">
+                            <label class="radio-label"><input type="radio" name="has_dependants" value="1" onchange="toggleDependants(true)"> Yes</label>
+                            <label class="radio-label"><input type="radio" name="has_dependants" value="0" checked onchange="toggleDependants(false)"> No</label>
+                        </div>
+                    </div>
+                    <div class="form-group hidden" id="dependantsFields">
+                        <label class="form-label">Number of Dependants</label>
+                        <input type="number" name="dependants_count" class="form-input" min="1" max="20" value="{{ data.get('dependants_count', 0) }}">
+                    </div>
+                    <div class="form-group form-group-full hidden" id="dependantsDetailsField">
+                        <label class="form-label">Dependants Details (names, ages, relationship)</label>
+                        <textarea name="dependants_details" class="form-input" rows="3" placeholder="e.g. Wife Fatima (32), Son Ali (7), Daughter Amina (4)">{{ data.get('dependants_details','') }}</textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Medical -->
+            <div class="form-section">
+                <h3 class="section-title">🏥 Medical Conditions</h3>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Any significant medical conditions?</label>
+                        <div class="radio-group">
+                            <label class="radio-label"><input type="radio" name="has_medical_conditions" value="1" onchange="document.getElementById('medicalField').classList.remove('hidden')"> Yes</label>
+                            <label class="radio-label"><input type="radio" name="has_medical_conditions" value="0" checked onchange="document.getElementById('medicalField').classList.add('hidden')"> No</label>
+                        </div>
+                    </div>
+                    <div class="form-group hidden" id="medicalField">
+                        <label class="form-label">Medical Details</label>
+                        <textarea name="medical_details" class="form-input" rows="2" placeholder="Describe conditions and current treatment">{{ data.get('medical_details','') }}</textarea>
+                    </div>
+                </div>
+            </div>
+
+            <div class="step-nav">
+                <button type="button" class="btn btn-outline" onclick="prevStep(3)">← Back</button>
+                <button type="button" class="btn btn-primary" onclick="nextStep(3)">Next: Documents →</button>
+            </div>
+        </div>
+
+        <!-- ===== STEP 4: Documents & Biometrics ===== -->
+        <div class="form-step hidden" id="step-4">
+            <h2 class="step-title">📄 Documents, Biometrics & Background</h2>
+
+            <div class="form-grid">
+                <div class="form-group">
+                    <label class="form-label">Does applicant have a valid passport?</label>
+                    <div class="radio-group">
+                        <label class="radio-label"><input type="radio" name="has_passport" value="1"> Yes</label>
+                        <label class="radio-label"><input type="radio" name="has_passport" value="0" checked> No</label>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Passport Number (if available)</label>
+                    <input type="text" name="passport_number" class="form-input" value="{{ data.get('passport_number','') }}" placeholder="Passport/document number" onblur="checkDuplicate()">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">National ID / Other Document?</label>
+                    <div class="radio-group">
+                        <label class="radio-label"><input type="radio" name="has_id_document" value="1"> Yes</label>
+                        <label class="radio-label"><input type="radio" name="has_id_document" value="0" checked> No</label>
+                    </div>
+                </div>
+                <div class="form-group form-group-full">
+                    <label class="form-label">Documents Submitted (list all)</label>
+                    <textarea name="documents_submitted" class="form-input" rows="3"
+                              placeholder="e.g. Passport (expired), Birth certificate, Marriage certificate, Police report from country of origin, Photographs...">{{ data.get('documents_submitted','') }}</textarea>
+                </div>
+
+                <!-- Biometrics -->
+                <div class="form-group">
+                    <label class="form-label">Fingerprints Taken?</label>
+                    <div class="radio-group">
+                        <label class="radio-label"><input type="radio" name="fingerprint_taken" value="1"> Yes</label>
+                        <label class="radio-label"><input type="radio" name="fingerprint_taken" value="0" checked> No / Pending</label>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Photograph Taken?</label>
+                    <div class="radio-group">
+                        <label class="radio-label"><input type="radio" name="photo_taken" value="1"> Yes</label>
+                        <label class="radio-label"><input type="radio" name="photo_taken" value="0" checked> No / Pending</label>
+                    </div>
+                </div>
+
+                <!-- Employment -->
+                <div class="form-group">
+                    <label class="form-label">Employment Status in Country of Origin</label>
+                    <select name="employment_status" class="form-input">
+                        <option value="">— Select —</option>
+                        <option value="Employed">Employed</option>
+                        <option value="Self-employed">Self-employed</option>
+                        <option value="Student">Student</option>
+                        <option value="Unemployed">Unemployed</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Skills / Occupation</label>
+                    <input type="text" name="skills" class="form-input" value="{{ data.get('skills','') }}" placeholder="e.g. Teacher, Doctor, Farmer, Trader">
+                </div>
+            </div>
+
+            <div class="step-nav">
+                <button type="button" class="btn btn-outline" onclick="prevStep(4)">← Back</button>
+                <button type="button" class="btn btn-primary" onclick="nextStep(4)">Next: Review & Submit →</button>
+            </div>
+        </div>
+
+        <!-- ===== STEP 5: Review & Submit ===== -->
+        <div class="form-step hidden" id="step-5">
+            <h2 class="step-title">✅ Review & Submit</h2>
+
+            <!-- Live eligibility preview -->
+            <div class="eligibility-preview" id="eligibilityPreview">
+                <button type="button" class="btn btn-secondary" onclick="previewEligibility()">
+                    🔍 Run Pre-Assessment Before Submitting
+                </button>
+                <div id="previewResult" class="hidden"></div>
+            </div>
+
+            <div class="form-section">
+                <p class="review-note">
+                    Please verify all information is correct before submitting. Once submitted, a unique case number will be generated
+                    and the system will calculate an eligibility score and risk assessment automatically.
+                </p>
+                <div class="checkbox-confirm">
+                    <label>
+                        <input type="checkbox" id="confirmAccuracy" required>
+                        I confirm that the information captured is accurate to the best of my knowledge and has been verified with the applicant.
+                    </label>
+                </div>
+                <div class="checkbox-confirm">
+                    <label>
+                        <input type="checkbox" id="confirmWarning" required>
+                        I have warned the applicant that providing false information is a criminal offence under South African law.
+                    </label>
+                </div>
+            </div>
+
+            <div class="step-nav">
+                <button type="button" class="btn btn-outline" onclick="prevStep(5)">← Back</button>
+                <button type="submit" class="btn btn-success btn-large" id="submitBtn" onclick="return validateSubmit()">
+                    📋 Register Applicant & Generate Case Number
+                </button>
+            </div>
+        </div>
+
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentStep = 1;
+const totalSteps = 5;
+
+function showStep(step) {
+    document.querySelectorAll('.form-step').forEach(s => s.classList.add('hidden'));
+    document.getElementById(`step-${step}`).classList.remove('hidden');
+    document.querySelectorAll('.step').forEach((s, i) => {
+        s.classList.toggle('active', i + 1 === step);
+        s.classList.toggle('done', i + 1 < step);
+    });
+    window.scrollTo({top: 0, behavior: 'smooth'});
+    currentStep = step;
+}
+
+function nextStep(from) {
+    if (from === 1) {
+        const req = document.querySelectorAll('#step-1 [required]');
+        for (let r of req) { if (!r.value) { r.focus(); r.reportValidity(); return; } }
+    }
+    if (from < totalSteps) showStep(from + 1);
+}
+
+function prevStep(from) {
+    if (from > 1) showStep(from - 1);
+}
+
+function toggleSafeCountries(show) {
+    document.getElementById('safeCountriesField').classList.toggle('hidden', !show);
+}
+
+function toggleDependants(show) {
+    document.getElementById('dependantsFields').classList.toggle('hidden', !show);
+    document.getElementById('dependantsDetailsField').classList.toggle('hidden', !show);
+}
+
+function loadCountryIntel(code) {
+    if (!code) { document.getElementById('countryIntelPanel').classList.add('hidden'); return; }
+    fetch(`/api/country/${code}`)
+        .then(r => r.json())
+        .then(data => {
+            const panel = document.getElementById('countryIntelPanel');
+            const content = document.getElementById('countryIntelContent');
+            const levelClass = {
+                'CRITICAL': 'intel-critical', 'HIGH': 'intel-high',
+                'MEDIUM': 'intel-medium', 'LOW': 'intel-low', 'VERY LOW': 'intel-very-low'
+            }[data.conflict_level] || '';
+            content.innerHTML = `
+                <div class="intel-grid">
+                    <div class="intel-item">
+                        <span class="intel-key">Conflict Level:</span>
+                        <span class="intel-val ${levelClass}">${data.conflict_level}</span>
+                    </div>
+                    <div class="intel-item">
+                        <span class="intel-key">Active Conflict:</span>
+                        <span class="intel-val ${data.conflict_active ? 'intel-critical' : 'intel-low'}">${data.conflict_active ? '⚠️ YES — Active armed conflict' : '✅ NO — No active war'}</span>
+                    </div>
+                    <div class="intel-item">
+                        <span class="intel-key">UNHCR Designated:</span>
+                        <span class="intel-val">${data.unhcr_designated ? '✅ Yes' : '❌ No'}</span>
+                    </div>
+                    <div class="intel-item">
+                        <span class="intel-key">Travel Advisory:</span>
+                        <span class="intel-val">${data.travel_advisory || 'N/A'}</span>
+                    </div>
+                    ${data.fraud_risk ? `<div class="intel-item intel-full"><span class="intel-key">Fraud Risk:</span><span class="intel-val intel-critical">🚨 ${data.fraud_risk} FRAUD RISK from this country</span></div>` : ''}
+                    <div class="intel-item intel-full">
+                        <span class="intel-key">Assessment:</span>
+                        <span class="intel-val">${data.eligibility_recommendation}</span>
+                    </div>
+                    <div class="intel-item intel-full">
+                        <span class="intel-key">Notes:</span>
+                        <span class="intel-val">${data.notes}</span>
+                    </div>
+                    ${data.special_note ? `<div class="intel-item intel-full intel-special"><strong>⚠️ SPECIAL NOTE:</strong> ${data.special_note}</div>` : ''}
+                </div>`;
+            panel.classList.remove('hidden');
+        });
+}
+
+function checkPersecutionType(val) {
+    const sel = document.getElementById('persecutionType');
+    const opt = sel.options[sel.selectedIndex];
+    const warn = document.getElementById('persecutionWarning');
+    if (opt && opt.dataset.valid === 'false') {
+        warn.innerHTML = `⛔ <strong>INVALID GROUND:</strong> ${opt.dataset.desc} This claim will score very negatively.`;
+        warn.className = 'form-hint danger-hint';
+    } else if (opt && opt.dataset.desc) {
+        warn.innerHTML = `✅ ${opt.dataset.desc}`;
+        warn.className = 'form-hint success-hint';
+    } else {
+        warn.innerHTML = '';
+    }
+}
+
+function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+}
+
+function checkDuplicate() {
+    const fn = document.getElementById('first_name').value.trim();
+    const ln = document.getElementById('last_name').value.trim();
+    const dob = document.querySelector('[name="date_of_birth"]')?.value || '';
+    const passport = document.querySelector('[name="passport_number"]')?.value || '';
+    if (!(fn && ln && dob) && !passport) return;
+
+    fetch('/api/check-duplicate', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({first_name: fn, last_name: ln, date_of_birth: dob, passport_number: passport})
+    }).then(r => r.json()).then(result => {
+        const panel = document.getElementById('duplicatePanel');
+        const list  = document.getElementById('duplicateList');
+        if (result.count > 0) {
+            list.innerHTML = result.duplicates.map(d => `
+                <div class="duplicate-item">
+                    <a href="/case/${escapeHtml(d.case_number)}" target="_blank">${escapeHtml(d.case_number)}</a>
+                    <span><strong>${escapeHtml(d.full_name)}</strong> — ${escapeHtml(d.status)}</span>
+                    <span>Score: ${escapeHtml(d.eligibility_score)}/100</span>
+                </div>
+            `).join('');
+            panel.classList.remove('hidden');
+        } else {
+            panel.classList.add('hidden');
+            const box = document.getElementById('confirmDuplicate');
+            if (box) box.checked = false;
+        }
+    });
+}
+
+function previewEligibility() {
+    const form = document.getElementById('registrationForm');
+    const fd = new FormData(form);
+    const data = {};
+    for (let [k, v] of fd.entries()) data[k] = v;
+
+    fetch('/api/assess', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+    }).then(r => r.json()).then(result => {
+        const div = document.getElementById('previewResult');
+        const scoreClass = result.score >= 70 ? 'score-high' : result.score >= 40 ? 'score-medium' : 'score-low';
+        div.innerHTML = `
+            <div class="preview-card">
+                <div class="preview-score">
+                    <div class="preview-score-num" style="color: ${result.score>=70?'#27ae60':result.score>=40?'#f39c12':'#e74c3c'}">${result.score}/100</div>
+                    <div class="preview-score-label">Eligibility Score</div>
+                </div>
+                <div class="preview-details">
+                    <p><strong>Risk Level:</strong> <span class="risk-badge risk-${result.risk_level.toLowerCase().replace(/ /g,'-')}">${result.risk_level}</span></p>
+                    <p><strong>Recommended Action:</strong> ${result.recommended_status}</p>
+                    <p><strong>Country Assessment:</strong> ${escapeHtml(result.eligibility_recommendation)}</p>
+                    ${result.live_score_note ? `<p><strong>Live conflict data:</strong> ${escapeHtml(result.live_score_note)}</p>` : ''}
+                </div>
+                <div class="preview-flags">
+                    ${result.positives.map(p => `<div class="flag-item flag-positive">${p}</div>`).join('')}
+                    ${result.flags.map(f => `<div class="flag-item flag-negative">${f}</div>`).join('')}
+                </div>
+            </div>`;
+        div.classList.remove('hidden');
+    });
+}
+
+function validateSubmit() {
+    if (!document.getElementById('confirmAccuracy').checked) {
+        alert('Please confirm the accuracy of the information.');
+        return false;
+    }
+    if (!document.getElementById('confirmWarning').checked) {
+        alert('Please confirm you have warned the applicant about false information.');
+        return false;
+    }
+    const duplicatePanel = document.getElementById('duplicatePanel');
+    const confirmDuplicate = document.getElementById('confirmDuplicate');
+    if (duplicatePanel && !duplicatePanel.classList.contains('hidden') && confirmDuplicate && !confirmDuplicate.checked) {
+        alert('This matches an existing case. Review it, then tick the box to register a separate application.');
+        return false;
+    }
+    return true;
+}
+</script>
+{% endblock %}
