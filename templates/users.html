@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}User Management — SA Home Affairs{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>👥 User Management</h1>
+    <p class="page-subtitle">Manage officer accounts and access levels</p>
+    {% if session.user_role == 'Admin' %}
+    <button class="btn btn-primary" onclick="document.getElementById('createModal').classList.remove('hidden')">+ Create User</button>
+    {% endif %}
+</div>
+
+<div class="card">
+    <div class="card-header"><h3>Officer Accounts</h3></div>
+    <div class="table-wrapper">
+        <table class="data-table">
+            <thead>
+                <tr><th>Username</th><th>Full Name</th><th>Role</th><th>Department</th><th>Email</th><th>Last Login</th><th>Status</th>
+                {% if session.user_role == 'Admin' %}<th>Actions</th>{% endif %}</tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                <tr {% if not u.active %}style="opacity:0.5"{% endif %}>
+                    <td><strong>{{ u.username }}</strong></td>
+                    <td>{{ u.full_name }}</td>
+                    <td><span class="role-tag" style="background:{{ {'Admin':'#f8d7da','Supervisor':'#e8d5f0','Senior Officer':'#d4edda','Junior Officer':'#d1ecf1'}.get(u.role,'#e9ecef') }};color:#333;padding:3px 10px;border-radius:12px;font-size:0.75rem;font-weight:700">{{ u.role }}</span></td>
+                    <td>{{ u.department or '—' }}</td>
+                    <td>{{ u.email or '—' }}</td>
+                    <td>{{ u.last_login[:16] if u.last_login else 'Never' }}</td>
+                    <td><span class="{% if u.active %}text-success{% else %}text-danger{% endif %}">{{ '✅ Active' if u.active else '❌ Inactive' }}</span></td>
+                    {% if session.user_role == 'Admin' %}
+                    <td>
+                        {% if u.id != session.user_id %}
+                        <form method="POST" action="{{ url_for('toggle_user', user_id=u.id) }}" style="display:inline">
+                            <button type="submit" class="btn btn-xs btn-outline">{{ 'Deactivate' if u.active else 'Activate' }}</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Role Permissions Reference -->
+<div class="card">
+    <div class="card-header"><h3>🔐 Role Permissions</h3></div>
+    <div class="table-wrapper">
+        <table class="data-table">
+            <thead><tr><th>Permission</th><th>Junior Officer</th><th>Senior Officer</th><th>Supervisor</th><th>Admin</th></tr></thead>
+            <tbody>
+                <tr><td>Register applicants</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td></tr>
+                <tr><td>View all cases</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td></tr>
+                <tr><td>Update case status</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td></tr>
+                <tr><td>Book interviews</td><td>✅</td><td>✅</td><td>✅</td><td>✅</td></tr>
+                <tr><td>Approve/Reject final decision</td><td>❌</td><td>✅</td><td>✅</td><td>✅</td></tr>
+                <tr><td>Refresh conflict data</td><td>❌</td><td>✅</td><td>✅</td><td>✅</td></tr>
+                <tr><td>View user accounts</td><td>❌</td><td>❌</td><td>✅</td><td>✅</td></tr>
+                <tr><td>Create/disable users</td><td>❌</td><td>❌</td><td>❌</td><td>✅</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Create User Modal -->
+{% if session.user_role == 'Admin' %}
+<div class="modal-overlay hidden" id="createModal">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3>➕ Create New User</h3>
+            <button class="modal-close" onclick="document.getElementById('createModal').classList.add('hidden')">✕</button>
+        </div>
+        <form method="POST" action="{{ url_for('create_user_route') }}" class="modal-body">
+            <div class="form-grid">
+                <div class="form-group"><label class="form-label required">Username</label><input type="text" name="username" class="form-input" required></div>
+                <div class="form-group"><label class="form-label required">Password</label><input type="password" name="password" class="form-input" required minlength="8" maxlength="128" placeholder="Min 8 characters"></div>
+                <div class="form-group form-group-full"><label class="form-label required">Full Name</label><input type="text" name="full_name" class="form-input" required></div>
+                <div class="form-group"><label class="form-label required">Role</label>
+                    <select name="role" class="form-input" required>
+                        <option value="Junior Officer">Junior Officer</option>
+                        <option value="Senior Officer">Senior Officer</option>
+                        <option value="Supervisor">Supervisor</option>
+                        <option value="Admin">Admin</option>
+                    </select>
+                </div>
+                <div class="form-group"><label class="form-label">Department</label><input type="text" name="department" class="form-input" placeholder="e.g. Asylum Processing"></div>
+                <div class="form-group"><label class="form-label">Email</label><input type="email" name="email" class="form-input"></div>
+                <div class="form-group"><label class="form-label">Phone</label><input type="tel" name="phone" class="form-input"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="document.getElementById('createModal').classList.add('hidden')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Create Account</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
