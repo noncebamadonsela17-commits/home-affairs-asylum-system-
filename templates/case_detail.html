@@ -201,7 +201,6 @@
                         <option value="Requires Investigation" {% if applicant.status == 'Requires Investigation' %}selected{% endif %}>Requires Investigation</option>
                         <option value="Recommended Approval" {% if applicant.status == 'Recommended Approval' %}selected{% endif %}>Recommended Approval</option>
                         <option value="Likely Rejection - Review Required" {% if applicant.status == 'Likely Rejection - Review Required' %}selected{% endif %}>Likely Rejection</option>
-                        <option value="Appealed" {% if applicant.status == 'Appealed' %}selected{% endif %}>Appeal Filed</option>
                         {% if can_decide %}
                         <option value="Approved" {% if applicant.status == 'Approved' %}selected{% endif %}>✅ Approved</option>
                         <option value="Rejected" {% if applicant.status == 'Rejected' %}selected{% endif %}>❌ Rejected</option>
@@ -269,6 +268,28 @@
             </div>
             {% endif %}
         </div>
+
+        {% if can_decide and applicant.status in final_statuses %}
+        <div class="card">
+            <div class="card-header"><h3>Appeal</h3></div>
+            {% if applicant.appeal_filed %}
+            <p class="action-form">An appeal is recorded. The status is Appealed.</p>
+            {% else %}
+            <form method="POST" action="{{ url_for('file_appeal', case_number=applicant.case_number) }}" class="action-form">
+                <div class="form-group">
+                    <label class="form-label">Appeal reason</label>
+                    <textarea name="appeal_reason" class="form-input" rows="3" required placeholder="Why is this decision being appealed?"></textarea>
+                </div>
+                <button type="submit" class="btn btn-secondary btn-block">Record appeal</button>
+            </form>
+            {% endif %}
+        </div>
+        {% elif applicant.status in final_statuses %}
+        <div class="card">
+            <div class="card-header"><h3>Appeal</h3></div>
+            <p class="action-form">A Senior Officer or above records an appeal.</p>
+        </div>
+        {% endif %}
 
         <!-- Registration Info -->
         <div class="card">
