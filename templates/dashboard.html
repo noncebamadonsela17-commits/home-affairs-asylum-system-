@@ -1,0 +1,301 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — SA Home Affairs Asylum System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>📊 Asylum Management Dashboard</h1>
+    <p class="page-subtitle">Real-time overview of all asylum seeker cases — Republic of South Africa, Department of Home Affairs</p>
+    <form method="POST" action="{{ url_for('seed_demo_data') }}" style="display:inline;">
+        <button type="submit" class="btn btn-outline btn-sm" onclick="return confirm('Load demo data?')">
+            🗂️ Load Demo Data
+        </button>
+    </form>
+</div>
+
+<!-- ===== CONFLICT INTELLIGENCE BANNER ===== -->
+<div class="conflict-banner">
+    <div class="conflict-item">
+        <div class="conflict-banner-title">Live Conflict Intelligence</div>
+        <div style="font-size:0.8rem;color:rgba(255,255,255,0.7)">
+            {% if acled_configured %}
+            <span class="acled-badge acled-live">ACLED LIVE</span>
+            <span class="acled-badge acled-live" style="margin-left:4px">UNHCR LIVE</span>
+            {% else %}
+            <span class="acled-badge acled-static">Static Data</span>
+            <span style="font-size:0.72rem;margin-left:8px">Add ACLED key to .env for live updates</span>
+            {% endif %}
+        </div>
+    </div>
+    <div class="conflict-sep"></div>
+    <div class="conflict-item">
+        <div class="conflict-count" style="color:#ff6b6b">{{ conflict_summary.critical_countries | length }}</div>
+        <div class="conflict-label">Critical Conflict Countries</div>
+    </div>
+    <div class="conflict-item">
+        <div class="conflict-count" style="color:#ff9f43">{{ conflict_summary.high_countries | length }}</div>
+        <div class="conflict-label">High Conflict Countries</div>
+    </div>
+    <div class="conflict-item">
+        <div class="conflict-count" style="color:#6bcb77">{{ conflict_summary.total_watched }}</div>
+        <div class="conflict-label">Countries Monitored</div>
+    </div>
+    <div class="conflict-sep"></div>
+    <div class="conflict-item" style="font-size:0.78rem;color:rgba(255,255,255,0.6)">
+        Critical: {{ conflict_summary.critical_countries | join(', ') }}
+    </div>
+</div>
+
+<!-- ===== STAT CARDS ===== -->
+<div class="stats-grid">
+    <div class="stat-card stat-total">
+        <div class="stat-icon">📂</div>
+        <div class="stat-value">{{ stats.total }}</div>
+        <div class="stat-label">Total Applications</div>
+    </div>
+    <div class="stat-card stat-pending">
+        <div class="stat-icon">⏳</div>
+        <div class="stat-value">{{ stats.pending }}</div>
+        <div class="stat-label">Pending Review</div>
+    </div>
+    <div class="stat-card stat-interview">
+        <div class="stat-icon">🎙️</div>
+        <div class="stat-value">{{ stats.interview }}</div>
+        <div class="stat-label">Awaiting Interview</div>
+    </div>
+    <div class="stat-card stat-approved">
+        <div class="stat-icon">✅</div>
+        <div class="stat-value">{{ stats.approved }}</div>
+        <div class="stat-label">Approved</div>
+    </div>
+    <div class="stat-card stat-rejected">
+        <div class="stat-icon">❌</div>
+        <div class="stat-value">{{ stats.rejected }}</div>
+        <div class="stat-label">Rejected</div>
+    </div>
+    <div class="stat-card stat-investigation">
+        <div class="stat-icon">🔎</div>
+        <div class="stat-value">{{ stats.investigation }}</div>
+        <div class="stat-label">Under Investigation</div>
+    </div>
+    <div class="stat-card stat-high-risk">
+        <div class="stat-icon">🚨</div>
+        <div class="stat-value">{{ stats.high_risk }}</div>
+        <div class="stat-label">High Risk Cases</div>
+    </div>
+    <div class="stat-card stat-alerts">
+        <div class="stat-icon">⚠️</div>
+        <div class="stat-value">{{ alerts | length }}</div>
+        <div class="stat-label">Active Alerts</div>
+    </div>
+</div>
+
+<!-- ===== ALERTS BANNER ===== -->
+{% if alerts %}
+<div class="alerts-banner">
+    <div class="alerts-banner-title">🚨 Active Alerts Requiring Attention</div>
+    {% for alert in alerts %}
+    <div class="alert-item alert-{{ alert.severity | lower | replace(' ', '-') }}">
+        <span class="alert-type-badge">{{ alert.alert_type }}</span>
+        {% if alert.case_number %}
+            <a href="{{ url_for('case_detail', case_number=alert.case_number) }}" class="alert-case">{{ alert.case_number }}</a>
+        {% endif %}
+        <span class="alert-message">{{ alert.message }}</span>
+        <span class="alert-time">{{ alert.created_at[:16] }}</span>
+    </div>
+    {% endfor %}
+    <a href="{{ url_for('alerts') }}" class="btn btn-sm btn-outline" style="margin-top:0.5rem">View All Alerts →</a>
+</div>
+{% endif %}
+
+<!-- ===== CHARTS ROW ===== -->
+<div class="charts-grid">
+    <!-- Country of Origin Chart -->
+    <div class="chart-card">
+        <h3 class="chart-title">🌍 Applications by Country of Origin</h3>
+        {% if top_countries %}
+        <canvas id="countryChart" height="260"></canvas>
+        {% else %}
+        <div class="no-data">No data yet. Register applicants or load demo data.</div>
+        {% endif %}
+    </div>
+
+    <!-- Status Distribution -->
+    <div class="chart-card">
+        <h3 class="chart-title">📊 Case Status Distribution</h3>
+        {% if status_dist %}
+        <canvas id="statusChart" height="260"></canvas>
+        {% else %}
+        <div class="no-data">No data yet.</div>
+        {% endif %}
+    </div>
+
+    <!-- Risk Distribution -->
+    <div class="chart-card">
+        <h3 class="chart-title">🔴 Risk Level Distribution</h3>
+        {% if risk_dist %}
+        <canvas id="riskChart" height="260"></canvas>
+        {% else %}
+        <div class="no-data">No data yet.</div>
+        {% endif %}
+    </div>
+
+    <!-- Monthly Trend -->
+    <div class="chart-card">
+        <h3 class="chart-title">📅 Monthly Registration Trend</h3>
+        {% if monthly_data %}
+        <canvas id="monthlyChart" height="260"></canvas>
+        {% else %}
+        <div class="no-data">No data yet.</div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ===== TODAY'S INTERVIEWS ===== -->
+{% if today_interviews %}
+<div class="card">
+    <div class="card-header">
+        <h3>🎙️ Today's Interviews</h3>
+        <a href="{{ url_for('interviews') }}" class="btn btn-sm btn-outline">View All</a>
+    </div>
+    <div class="today-interviews">
+        {% for iv in today_interviews %}
+        <div class="today-card">
+            <div class="today-time">{{ iv.interview_time }}</div>
+            <div class="today-info">
+                <div class="today-name">{{ iv.first_name }} {{ iv.last_name }}</div>
+                <div class="today-case">{{ iv.case_number }} — {{ iv.country_of_origin }}</div>
+                <div class="today-meta">{{ iv.location }}</div>
+            </div>
+            <a href="{{ url_for('interview_detail', interview_id=iv.id) }}" class="btn btn-xs btn-primary">Manage</a>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<!-- ===== RECENT CASES TABLE ===== -->
+<div class="card">
+    <div class="card-header">
+        <h3>📋 Recently Registered Cases</h3>
+        <a href="{{ url_for('cases') }}" class="btn btn-sm btn-outline">View All Cases</a>
+    </div>
+    {% if recent %}
+    <div class="table-wrapper">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Case #</th>
+                    <th>Name</th>
+                    <th>Country</th>
+                    <th>Eligibility Score</th>
+                    <th>Status</th>
+                    <th>Risk</th>
+                    <th>Registered</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for app in recent %}
+                <tr>
+                    <td><a href="{{ url_for('case_detail', case_number=app.case_number) }}" class="case-num">{{ app.case_number }}</a></td>
+                    <td><strong>{{ app.first_name }} {{ app.last_name }}</strong></td>
+                    <td>{{ app.country_of_origin }}</td>
+                    <td>
+                        <div class="score-bar-wrap">
+                            <div class="score-bar {% if app.eligibility_score >= 70 %}score-high{% elif app.eligibility_score >= 40 %}score-medium{% else %}score-low{% endif %}"
+                                 style="width: {{ app.eligibility_score }}%"></div>
+                            <span class="score-val">{{ app.eligibility_score }}/100</span>
+                        </div>
+                    </td>
+                    <td><span class="status-badge status-{{ app.status | lower | replace(' ', '-') | truncate(20, True, '') }}">{{ app.status }}</span></td>
+                    <td><span class="risk-badge risk-{{ app.risk_level | lower | replace(' ', '-') }}">{{ app.risk_level }}</span></td>
+                    <td>{{ app.registration_date[:10] if app.registration_date else '-' }}</td>
+                    <td><a href="{{ url_for('case_detail', case_number=app.case_number) }}" class="btn btn-xs btn-primary">View</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-icon">📂</div>
+        <p>No cases registered yet.</p>
+        <a href="{{ url_for('register') }}" class="btn btn-primary">Register First Applicant</a>
+    </div>
+    {% endif %}
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// --- Country Chart ---
+{% if top_countries %}
+const countryCtx = document.getElementById('countryChart').getContext('2d');
+new Chart(countryCtx, {
+    type: 'bar',
+    data: {
+        labels: [{% for c in top_countries %}'{{ c.country_of_origin }}'{% if not loop.last %},{% endif %}{% endfor %}],
+        datasets: [{
+            label: 'Applications',
+            data: [{% for c in top_countries %}{{ c.count }}{% if not loop.last %},{% endif %}{% endfor %}],
+            backgroundColor: ['#006B3F','#FFB81C','#007A4D','#DE3831','#002395','#1A5276','#884EA0','#D35400','#117864','#1F618D'],
+            borderRadius: 6,
+        }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+});
+{% endif %}
+
+// --- Status Chart ---
+{% if status_dist %}
+const statusCtx = document.getElementById('statusChart').getContext('2d');
+new Chart(statusCtx, {
+    type: 'doughnut',
+    data: {
+        labels: [{% for s in status_dist %}'{{ s.status }}'{% if not loop.last %},{% endif %}{% endfor %}],
+        datasets: [{
+            data: [{% for s in status_dist %}{{ s.count }}{% if not loop.last %},{% endif %}{% endfor %}],
+            backgroundColor: ['#FFB81C','#006B3F','#DE3831','#007A4D','#1A5276','#884EA0','#D35400'],
+            borderWidth: 2
+        }]
+    },
+    options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } } }
+});
+{% endif %}
+
+// --- Risk Chart ---
+{% if risk_dist %}
+const riskCtx = document.getElementById('riskChart').getContext('2d');
+new Chart(riskCtx, {
+    type: 'pie',
+    data: {
+        labels: [{% for r in risk_dist %}'{{ r.risk_level }}'{% if not loop.last %},{% endif %}{% endfor %}],
+        datasets: [{
+            data: [{% for r in risk_dist %}{{ r.count }}{% if not loop.last %},{% endif %}{% endfor %}],
+            backgroundColor: ['#27AE60','#F39C12','#E74C3C','#922B21'],
+            borderWidth: 2
+        }]
+    },
+    options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } } }
+});
+{% endif %}
+
+// --- Monthly Chart ---
+{% if monthly_data %}
+const monthlyCtx = document.getElementById('monthlyChart').getContext('2d');
+new Chart(monthlyCtx, {
+    type: 'line',
+    data: {
+        labels: [{% for m in monthly_data %}'{{ m.month }}'{% if not loop.last %},{% endif %}{% endfor %}],
+        datasets: [{
+            label: 'Registered',
+            data: [{% for m in monthly_data %}{{ m.count }}{% if not loop.last %},{% endif %}{% endfor %}],
+            borderColor: '#006B3F', backgroundColor: 'rgba(0,107,63,0.1)', fill: true, tension: 0.4, pointRadius: 4
+        }]
+    },
+    options: { responsive: true, plugins: { legend: { display: true } }, scales: { y: { beginAtZero: true } } }
+});
+{% endif %}
+</script>
+{% endblock %}

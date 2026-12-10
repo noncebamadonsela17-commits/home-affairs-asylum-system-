@@ -1,0 +1,369 @@
+{% extends "base.html" %}
+{% block title %}Case {{ applicant.case_number }} — SA Home Affairs{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <a href="{{ url_for('cases') }}" class="breadcrumb">← Back to Cases</a>
+        <h1>Case: <code>{{ applicant.case_number }}</code></h1>
+        <p class="page-subtitle">{{ applicant.first_name }} {{ applicant.last_name }} — {{ applicant.country_of_origin }}</p>
+    </div>
+    <div class="case-badges">
+        <span class="status-badge status-lg">{{ applicant.status }}</span>
+        <span class="risk-badge risk-lg risk-{{ applicant.risk_level | lower | replace(' ', '-') }}">{{ applicant.risk_level }}</span>
+    </div>
+</div>
+
+<!-- Score Bar -->
+<div class="card score-overview">
+    <div class="score-overview-left">
+        <div class="big-score {% if applicant.eligibility_score >= 70 %}score-high-text{% elif applicant.eligibility_score >= 40 %}score-medium-text{% else %}score-low-text{% endif %}">
+            {{ applicant.eligibility_score }}<span class="score-denom">/100</span>
+        </div>
+        <div class="score-label-big">Eligibility Score</div>
+        <div class="score-bar-full">
+            <div class="score-bar {% if applicant.eligibility_score >= 70 %}score-high{% elif applicant.eligibility_score >= 40 %}score-medium{% else %}score-low{% endif %}"
+                 style="width: {{ applicant.eligibility_score }}%; height: 14px; border-radius: 7px;"></div>
+        </div>
+    </div>
+    <div class="score-overview-right">
+        <div class="score-legend">
+            <div class="legend-item"><span class="legend-dot score-low"></span> 0-39: Likely Fraudulent / Ineligible</div>
+            <div class="legend-item"><span class="legend-dot score-medium"></span> 40-69: Requires Investigation / Interview</div>
+            <div class="legend-item"><span class="legend-dot score-high"></span> 70-100: Likely Qualifies for Asylum</div>
+        </div>
+    </div>
+</div>
+
+<!-- Alerts for this case -->
+{% if alerts %}
+<div class="alerts-banner">
+    <div class="alerts-banner-title">🚨 Alerts on This Case</div>
+    {% for alert in alerts %}
+    <div class="alert-item alert-{{ alert.severity | lower }}">
+        <span class="alert-type-badge">{{ alert.alert_type }}</span>
+        <span class="alert-message">{{ alert.message }}</span>
+        {% if not alert.resolved %}
+        <form method="POST" action="{{ url_for('resolve_alert', alert_id=alert.id) }}" style="display:inline">
+            <button type="submit" class="btn btn-xs btn-outline">Resolve</button>
+        </form>
+        {% else %}
+        <span class="badge-resolved">Resolved</span>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div class="detail-layout">
+    <!-- LEFT: Case Details -->
+    <div class="detail-main">
+
+        <!-- Country Intelligence Panel -->
+        {% if country_info %}
+        <div class="card intel-card">
+            <div class="card-header"><h3>🛡️ Country Intelligence: {{ applicant.country_of_origin }}</h3></div>
+            <div class="intel-grid">
+                <div class="intel-item">
+                    <span class="intel-key">Conflict Level:</span>
+                    <span class="intel-val intel-{{ country_info.conflict_level | lower | replace(' ', '-') | replace('/', '') }}">{{ country_info.conflict_level }}</span>
+                </div>
+                <div class="intel-item">
+                    <span class="intel-key">Active Conflict:</span>
+                    <span class="intel-val {% if country_info.conflict_active %}intel-critical{% else %}intel-low{% endif %}">
+                        {% if country_info.conflict_active %}⚠️ YES — Active armed conflict{% else %}✅ NO — No active war{% endif %}
+                    </span>
+                </div>
+                <div class="intel-item">
+                    <span class="intel-key">UNHCR Designated:</span>
+                    <span class="intel-val">{{ '✅ Yes' if country_info.unhcr_designated else '❌ No' }}</span>
+                </div>
+                <div class="intel-item">
+                    <span class="intel-key">Fraud Risk:</span>
+                    <span class="intel-val {% if country_info.get('fraud_risk','LOW') in ['HIGH','VERY HIGH'] %}intel-critical{% else %}intel-low{% endif %}">
+                        {{ country_info.get('fraud_risk', 'LOW') }}
+                    </span>
+                </div>
+                <div class="intel-item intel-full">
+                    <span class="intel-key">Assessment:</span>
+                    <span class="intel-val">{{ country_info.eligibility_recommendation }}</span>
+                </div>
+                <div class="intel-item intel-full">
+                    <span class="intel-key">Background:</span>
+                    <span class="intel-val">{{ country_info.notes }}</span>
+                </div>
+                {% if country_info.get('special_note') %}
+                <div class="intel-item intel-full intel-special">
+                    <strong>⚠️ SPECIAL NOTE:</strong> {{ country_info.special_note }}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Personal Information -->
+        <div class="card">
+            <div class="card-header"><h3>👤 Personal Information</h3></div>
+            <div class="detail-grid">
+                <div class="detail-item"><span class="detail-key">Full Name</span><span class="detail-val">{{ applicant.first_name }} {{ applicant.last_name }}</span></div>
+                <div class="detail-item"><span class="detail-key">Date of Birth</span><span class="detail-val">{{ applicant.date_of_birth or '—' }}</span></div>
+                <div class="detail-item"><span class="detail-key">Gender</span><span class="detail-val">{{ applicant.gender or '—' }}</span></div>
+                <div class="detail-item"><span class="detail-key">Marital Status</span><span class="detail-val">{{ applicant.marital_status or '—' }}</span></div>
+                <div class="detail-item"><span class="detail-key">Nationality (claimed)</span><span class="detail-val">{{ applicant.nationality }}</span></div>
+                <div class="detail-item"><span class="detail-key">Country of Origin</span><span class="detail-val">{{ applicant.country_of_origin }}</span></div>
+                <div class="detail-item"><span class="detail-key">Ethnicity</span><span class="detail-val">{{ applicant.ethnicity or '—' }}</span></div>
+                <div class="detail-item"><span class="detail-key">Religion</span><span class="detail-val">{{ applicant.religion or '—' }}</span></div>
+                <div class="detail-item"><span class="detail-key">Languages</span><span class="detail-val">{{ applicant.languages_spoken or '—' }}</span></div>
+                <div class="detail-item"><span class="detail-key">Phone</span><span class="detail-val">{{ applicant.phone_number or '—' }}</span></div>
+                <div class="detail-item"><span class="detail-key">Email</span><span class="detail-val">{{ applicant.email or '—' }}</span></div>
+                <div class="detail-item detail-full"><span class="detail-key">Current Address (SA)</span><span class="detail-val">{{ applicant.current_address or '—' }}</span></div>
+            </div>
+        </div>
+
+        <!-- Entry Information -->
+        <div class="card">
+            <div class="card-header"><h3>🛂 Entry Information</h3></div>
+            <div class="detail-grid">
+                <div class="detail-item"><span class="detail-key">Date of Arrival</span><span class="detail-val">{{ applicant.date_of_arrival }}</span></div>
+                <div class="detail-item"><span class="detail-key">Port of Entry</span><span class="detail-val">{{ applicant.port_of_entry or '—' }}</span></div>
+                <div class="detail-item"><span class="detail-key">Entry Method</span>
+                    <span class="detail-val {% if applicant.entry_method == 'Illegal crossing' %}text-danger{% endif %}">
+                        {{ applicant.entry_method or '—' }}
+                    </span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-key">Traveled Through Safe Countries</span>
+                    <span class="detail-val {% if applicant.traveled_through_safe_countries %}text-danger{% endif %}">
+                        {% if applicant.traveled_through_safe_countries %}⚠️ YES{% else %}✅ No{% endif %}
+                    </span>
+                </div>
+                {% if applicant.traveled_through_safe_countries %}
+                <div class="detail-item detail-full">
+                    <span class="detail-key">Safe Countries Traveled</span>
+                    <span class="detail-val text-danger">{{ applicant.safe_countries_traveled }}</span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Asylum Claim -->
+        <div class="card">
+            <div class="card-header"><h3>📜 Asylum Claim</h3></div>
+            <div class="detail-grid">
+                <div class="detail-item"><span class="detail-key">Persecution Type</span>
+                    <span class="detail-val">{{ applicant.persecution_type or '—' }}</span>
+                </div>
+                <div class="detail-item"><span class="detail-key">Reason (Summary)</span><span class="detail-val">{{ applicant.reason_for_claim }}</span></div>
+                <div class="detail-item detail-full">
+                    <span class="detail-key">Full Narrative</span>
+                    <div class="narrative-box">{{ applicant.claim_narrative or 'No narrative provided.' }}</div>
+                </div>
+                {% if applicant.previous_asylum_apps %}
+                <div class="detail-item detail-full">
+                    <span class="detail-key">⚠️ Previous Asylum Applications</span>
+                    <span class="detail-val text-danger">{{ applicant.previous_asylum_apps }}</span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Documents & Biometrics -->
+        <div class="card">
+            <div class="card-header"><h3>📄 Documents & Biometrics</h3></div>
+            <div class="detail-grid">
+                <div class="detail-item"><span class="detail-key">Has Passport</span><span class="detail-val">{{ '✅ Yes' if applicant.has_passport else '❌ No' }}</span></div>
+                <div class="detail-item"><span class="detail-key">Passport Number</span><span class="detail-val">{{ applicant.passport_number or '—' }}</span></div>
+                <div class="detail-item"><span class="detail-key">Has ID Document</span><span class="detail-val">{{ '✅ Yes' if applicant.has_id_document else '❌ No' }}</span></div>
+                <div class="detail-item"><span class="detail-key">Fingerprints Taken</span><span class="detail-val">{{ '✅ Yes' if applicant.fingerprint_taken else '⏳ Pending' }}</span></div>
+                <div class="detail-item"><span class="detail-key">Photo Taken</span><span class="detail-val">{{ '✅ Yes' if applicant.photo_taken else '⏳ Pending' }}</span></div>
+                {% if applicant.documents_submitted %}
+                <div class="detail-item detail-full"><span class="detail-key">Documents Submitted</span><span class="detail-val">{{ applicant.documents_submitted }}</span></div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><h3>📎 Uploaded files</h3></div>
+            <form method="POST" action="{{ url_for('upload_case_document', case_number=applicant.case_number) }}" enctype="multipart/form-data" class="action-form">
+                <div class="form-group">
+                    <label class="form-label" for="document_type">File type</label>
+                    <select name="document_type" id="document_type" class="form-input" required>
+                        <option value="passport">Passport scan</option>
+                        <option value="id">ID</option>
+                        <option value="photo">Photo</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="document">File</label>
+                    <input type="file" name="document" id="document" class="form-input" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required>
+                    <div class="form-hint">PDF, JPG, or PNG. Maximum 5 MB.</div>
+                </div>
+                <button type="submit" class="btn btn-primary">Upload</button>
+            </form>
+            {% if documents %}
+            <div class="table-wrapper">
+                <table class="data-table">
+                    <thead><tr><th>Type</th><th>File name</th><th>Uploaded</th></tr></thead>
+                    <tbody>
+                        {% for doc in documents %}
+                        <tr>
+                            <td>{{ doc.label }}</td>
+                            <td><a href="{{ url_for('download_case_document', case_number=applicant.case_number, stored=doc.stored) }}">{{ doc.filename }}</a></td>
+                            <td>{{ doc.uploaded_at }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state-sm">No files uploaded yet.</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- RIGHT: Actions Panel -->
+    {% set can_decide = session.get('user_role') in ['Senior Officer', 'Supervisor', 'Admin'] %}
+    {% set final_statuses = ['Approved', 'Rejected', 'Deported'] %}
+    <div class="detail-sidebar">
+
+        <!-- Quick Actions -->
+        <div class="card">
+            <div class="card-header"><h3>⚡ Case Actions</h3></div>
+            <form method="POST" action="{{ url_for('update_case', case_number=applicant.case_number) }}" class="action-form">
+                <div class="form-group">
+                    <label class="form-label">Update Status</label>
+                    {% if can_decide or applicant.status not in final_statuses %}
+                    <select name="status" class="form-input">
+                        <option value="Pending Review" {% if applicant.status == 'Pending Review' %}selected{% endif %}>Pending Review</option>
+                        <option value="Pending Interview" {% if applicant.status == 'Pending Interview' %}selected{% endif %}>Pending Interview</option>
+                        <option value="Requires Investigation" {% if applicant.status == 'Requires Investigation' %}selected{% endif %}>Requires Investigation</option>
+                        <option value="Recommended Approval" {% if applicant.status == 'Recommended Approval' %}selected{% endif %}>Recommended Approval</option>
+                        <option value="Likely Rejection - Review Required" {% if applicant.status == 'Likely Rejection - Review Required' %}selected{% endif %}>Likely Rejection</option>
+                        {% if can_decide %}
+                        <option value="Approved" {% if applicant.status == 'Approved' %}selected{% endif %}>✅ Approved</option>
+                        <option value="Rejected" {% if applicant.status == 'Rejected' %}selected{% endif %}>❌ Rejected</option>
+                        <option value="Deported" {% if applicant.status == 'Deported' %}selected{% endif %}>Deported</option>
+                        {% endif %}
+                    </select>
+                    {% else %}
+                    <p class="form-hint">{{ applicant.status }}. A Senior Officer or above must change a final outcome.</p>
+                    {% endif %}
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Risk Level</label>
+                    <select name="risk_level" class="form-input">
+                        <option value="Low Risk" {% if applicant.risk_level == 'Low Risk' %}selected{% endif %}>Low Risk</option>
+                        <option value="Medium Risk" {% if applicant.risk_level == 'Medium Risk' %}selected{% endif %}>Medium Risk</option>
+                        <option value="High Risk" {% if applicant.risk_level == 'High Risk' %}selected{% endif %}>High Risk</option>
+                        <option value="Very High Risk" {% if applicant.risk_level == 'Very High Risk' %}selected{% endif %}>Very High Risk</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Assigned Officer</label>
+                    <input type="text" name="assigned_officer" class="form-input" value="{{ applicant.assigned_officer or '' }}" placeholder="Officer name">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Interview Date</label>
+                    <input type="date" name="interview_date" class="form-input" value="{{ applicant.interview_date or '' }}">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Officer Notes</label>
+                    <textarea name="notes" class="form-input" rows="3" placeholder="Add notes...">{{ applicant.notes or '' }}</textarea>
+                </div>
+                <input type="hidden" name="action" value="Status Update">
+                <button type="submit" class="btn btn-primary btn-block">Update Case</button>
+            </form>
+        </div>
+
+        <!-- Decision Form -->
+        <div class="card">
+            <div class="card-header"><h3>⚖️ Final Decision</h3></div>
+            {% if can_decide %}
+            <form method="POST" action="{{ url_for('update_case', case_number=applicant.case_number) }}" class="action-form">
+                <div class="form-group">
+                    <label class="form-label">Decision</label>
+                    <select name="decision" class="form-input">
+                        <option value="">— Pending —</option>
+                        <option value="Approved" {% if applicant.decision == 'Approved' %}selected{% endif %}>✅ Approve Asylum</option>
+                        <option value="Rejected" {% if applicant.decision == 'Rejected' %}selected{% endif %}>❌ Reject Claim</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Decision Reason</label>
+                    <textarea name="decision_reason" class="form-input" rows="3" placeholder="Explain the basis for this decision...">{{ applicant.decision_reason or '' }}</textarea>
+                </div>
+                <input type="hidden" name="action" value="Final Decision">
+                <button type="submit" class="btn btn-secondary btn-block" onclick="return confirm('Record this final decision?')">Record Decision</button>
+            </form>
+            {% else %}
+            <p class="action-form">A Senior Officer, Supervisor, or Admin records the final decision.</p>
+            {% endif %}
+            {% if applicant.decision %}
+            <div class="decision-record">
+                <strong>Decision:</strong> {{ applicant.decision }}<br>
+                <strong>Date:</strong> {{ applicant.decision_date or '—' }}<br>
+                <strong>Reason:</strong> {{ applicant.decision_reason or '—' }}
+            </div>
+            {% endif %}
+        </div>
+
+        {% if can_decide and applicant.status in final_statuses %}
+        <div class="card">
+            <div class="card-header"><h3>Appeal</h3></div>
+            {% if applicant.appeal_filed %}
+            <p class="action-form">An appeal is recorded. The status is Appealed.</p>
+            {% else %}
+            <form method="POST" action="{{ url_for('file_appeal', case_number=applicant.case_number) }}" class="action-form">
+                <div class="form-group">
+                    <label class="form-label">Appeal reason</label>
+                    <textarea name="appeal_reason" class="form-input" rows="3" required placeholder="Why is this decision being appealed?"></textarea>
+                </div>
+                <button type="submit" class="btn btn-secondary btn-block">Record appeal</button>
+            </form>
+            {% endif %}
+        </div>
+        {% elif applicant.status in final_statuses %}
+        <div class="card">
+            <div class="card-header"><h3>Appeal</h3></div>
+            <p class="action-form">A Senior Officer or above records an appeal.</p>
+        </div>
+        {% endif %}
+
+        <!-- Registration Info -->
+        <div class="card">
+            <div class="card-header"><h3>ℹ️ Registration Info</h3></div>
+            <div class="info-list">
+                <div class="info-item"><span>Case Number</span><code>{{ applicant.case_number }}</code></div>
+                <div class="info-item"><span>Registered</span><span>{{ applicant.registration_date[:16] if applicant.registration_date else '—' }}</span></div>
+                <div class="info-item"><span>Last Updated</span><span>{{ applicant.last_updated[:16] if applicant.last_updated else '—' }}</span></div>
+                <div class="info-item"><span>Employment</span><span>{{ applicant.employment_status or '—' }}</span></div>
+                <div class="info-item"><span>Dependants</span><span>{{ applicant.dependants_count if applicant.has_dependants else 'None' }}</span></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Case History -->
+<div class="card" style="margin-top: 1.5rem">
+    <div class="card-header"><h3>📋 Case History / Audit Log</h3></div>
+    {% if history %}
+    <div class="table-wrapper">
+        <table class="data-table">
+            <thead><tr><th>Timestamp</th><th>Action</th><th>Details</th><th>Officer</th></tr></thead>
+            <tbody>
+                {% for h in history %}
+                <tr>
+                    <td>{{ h.timestamp[:16] }}</td>
+                    <td><strong>{{ h.action }}</strong></td>
+                    <td>{{ h.details }}</td>
+                    <td>{{ h.officer }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state-sm">No history yet.</div>
+    {% endif %}
+</div>
+{% endblock %}

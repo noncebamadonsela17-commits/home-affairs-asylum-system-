@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}SA Home Affairs - Asylum Seeker Management System{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ===== TOP BAR ===== -->
+<div class="top-bar">
+    <div class="top-bar-inner">
+        <div class="flag-stripe">
+            <span class="flag-black"></span>
+            <span class="flag-yellow"></span>
+            <span class="flag-green"></span>
+            <span class="flag-white"></span>
+            <span class="flag-red"></span>
+            <span class="flag-blue"></span>
+        </div>
+        <span class="gov-notice">Republic of South Africa — Department of Home Affairs — Official System</span>
+        <span class="datetime" id="clock"></span>
+    </div>
+</div>
+
+<!-- ===== HEADER ===== -->
+<header class="main-header">
+    <div class="header-inner">
+        <div class="header-logo">
+            <div class="coat-of-arms">🦁</div>
+            <div class="header-text">
+                <div class="header-title">Home Affairs</div>
+                <div class="header-subtitle">Asylum Seeker Management System</div>
+            </div>
+        </div>
+        <div class="header-user-info">
+            {% if session.get('user_full_name') %}
+            <div class="user-pill">
+                <span class="user-avatar">{{ session.user_full_name[0] }}</span>
+                <div class="user-details">
+                    <div class="user-name">{{ session.user_full_name }}</div>
+                    <div class="user-role" style="background:{{ role_colour }}">{{ session.user_role }}</div>
+                </div>
+                <a href="{{ url_for('change_password') }}" class="logout-btn" title="Change password">🔑</a>
+                <a href="{{ url_for('logout') }}" class="logout-btn" title="Sign Out">⏏</a>
+            </div>
+            {% endif %}
+            <div class="header-date" id="header-date"></div>
+        </div>
+    </div>
+</header>
+
+<!-- ===== NAVIGATION ===== -->
+<nav class="main-nav">
+    <div class="nav-inner">
+        <a href="{{ url_for('dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}">
+            <span class="nav-icon">📊</span> Dashboard
+        </a>
+        <a href="{{ url_for('register') }}" class="nav-link {% if request.endpoint == 'register' %}active{% endif %}">
+            <span class="nav-icon">📝</span> Register
+        </a>
+        <a href="{{ url_for('cases') }}" class="nav-link {% if request.endpoint in ['cases','case_detail'] %}active{% endif %}">
+            <span class="nav-icon">📁</span> Cases
+        </a>
+        <a href="{{ url_for('interviews') }}" class="nav-link {% if request.endpoint in ['interviews','interview_detail'] %}active{% endif %}">
+            <span class="nav-icon">🎙️</span> Interviews
+        </a>
+        <a href="{{ url_for('assessment') }}" class="nav-link {% if request.endpoint == 'assessment' %}active{% endif %}">
+            <span class="nav-icon">🔍</span> Eligibility
+        </a>
+        <a href="{{ url_for('alerts') }}" class="nav-link {% if request.endpoint == 'alerts' %}active{% endif %}">
+            <span class="nav-icon">🚨</span> Alerts
+        </a>
+        <a href="{{ url_for('reports') }}" class="nav-link {% if request.endpoint == 'reports' %}active{% endif %}">
+            <span class="nav-icon">📈</span> Reports
+        </a>
+        {% if session.get('user_role') in ['Admin', 'Supervisor'] %}
+        <a href="{{ url_for('manage_users') }}" class="nav-link {% if request.endpoint == 'manage_users' %}active{% endif %}">
+            <span class="nav-icon">👥</span> Users
+        </a>
+        {% endif %}
+        {% if session.get('user_role') == 'Admin' %}
+        <a href="{{ url_for('audit_log') }}" class="nav-link {% if request.endpoint == 'audit_log' %}active{% endif %}">
+            <span class="nav-icon">📋</span> Audit
+        </a>
+        {% endif %}
+    </div>
+</nav>
+
+<!-- ===== FLASH MESSAGES ===== -->
+<div class="flash-container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for cat, msg in messages %}
+                <div class="flash flash-{{ cat }}">
+                    {{ msg }}
+                    <button class="flash-close" onclick="this.parentElement.remove()">✕</button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+</div>
+
+<!-- ===== MAIN CONTENT ===== -->
+<main class="main-content">
+    {% block content %}{% endblock %}
+</main>
+
+<!-- ===== FOOTER ===== -->
+<footer class="main-footer">
+    <div class="footer-inner">
+        <div>
+            <strong>Republic of South Africa — Department of Home Affairs</strong><br>
+            Asylum Seeker Management System v2.0 | Classified: OFFICIAL USE ONLY
+        </div>
+        <div>
+            Ref: 1951 Refugee Convention | SA Refugees Act 130 of 1998 | UNHCR Guidelines
+        </div>
+    </div>
+</footer>
+
+<script>
+function updateClock() {
+    const now = new Date();
+    document.getElementById('clock').textContent = now.toLocaleString('en-ZA', {
+        weekday: 'short', year: 'numeric', month: 'short', day: 'numeric',
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
+    });
+    const hd = document.getElementById('header-date');
+    if (hd) hd.textContent = now.toLocaleDateString('en-ZA', {
+        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+    });
+}
+updateClock();
+setInterval(updateClock, 1000);
+
+setTimeout(() => {
+    document.querySelectorAll('.flash').forEach(el => el.style.opacity = '0');
+    setTimeout(() => document.querySelectorAll('.flash').forEach(el => el.remove()), 400);
+}, 5000);
+</script>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

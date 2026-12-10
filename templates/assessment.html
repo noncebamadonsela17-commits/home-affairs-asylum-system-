@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+{% block title %}Eligibility Assessment — SA Home Affairs{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>🔍 Eligibility Pre-Assessment Tool</h1>
+    <p class="page-subtitle">Quickly assess whether an asylum claim is likely genuine before full registration. No data is saved.</p>
+</div>
+
+<div class="info-box info-blue">
+    <strong>📋 Purpose:</strong> This tool allows officers to perform an immediate assessment of an asylum claim using country conflict intelligence,
+    persecution type validity, and international asylum law. Results are <strong>advisory only</strong> and do not replace a full case review.
+</div>
+
+<div class="assessment-layout">
+    <!-- Input Form -->
+    <div class="assessment-form-col">
+        <div class="card">
+            <div class="card-header"><h3>📋 Assessment Parameters</h3></div>
+            <div id="assessForm" class="assessment-form">
+
+                <div class="form-group">
+                    <label class="form-label required">Country of Origin</label>
+                    <select id="a_country" class="form-input" onchange="updateAssessment()">
+                        <option value="">— Select Country —</option>
+                        {% for code, info in countries.countries.items() | sort(attribute='1.name') %}
+                        <option value="{{ code }}" data-name="{{ info.name }}">
+                            {{ info.name }} [{{ info.conflict_level }}]
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label required">Persecution Type Claimed</label>
+                    <select id="a_persecution" class="form-input" onchange="updateAssessment()">
+                        <option value="">— Select —</option>
+                        {% for key, pt in countries.persecution_types.items() %}
+                        <option value="{{ key }}" data-valid="{{ 'true' if pt.valid else 'false' }}">
+                            {{ pt.label }} {% if not pt.valid %}⛔{% endif %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Traveled Through Safe Countries?</label>
+                    <div class="radio-group">
+                        <label class="radio-label"><input type="radio" name="a_safe" value="1" onchange="updateAssessment()"> Yes</label>
+                        <label class="radio-label"><input type="radio" name="a_safe" value="0" checked onchange="updateAssessment()"> No</label>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Has Supporting Documents?</label>
+                    <div class="radio-group">
+                        <label class="radio-label"><input type="radio" name="a_docs" value="1" onchange="updateAssessment()"> Yes</label>
+                        <label class="radio-label"><input type="radio" name="a_docs" value="0" checked onchange="updateAssessment()"> No</label>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Previous Asylum Applications in Other Countries?</label>
+                    <div class="radio-group">
+                        <label class="radio-label"><input type="radio" name="a_prev" value="yes" onchange="updateAssessment()"> Yes</label>
+                        <label class="radio-label"><input type="radio" name="a_prev" value="no" checked onchange="updateAssessment()"> No</label>
+                    </div>
+                </div>
+
+                <button type="button" class="btn btn-primary btn-block" onclick="runFullAssessment()">
+                    🔍 Run Full Assessment
+                </button>
+            </div>
+        </div>
+
+        <!-- 1951 Convention Reference -->
+        <div class="card">
+            <div class="card-header"><h3>⚖️ 1951 Refugee Convention Criteria</h3></div>
+            <div class="convention-list">
+                <div class="convention-item valid">
+                    <span class="conv-icon">✅</span>
+                    <div>
+                        <strong>Valid Grounds for Asylum:</strong>
+                        <ul>
+                            <li>Race or ethnicity</li>
+                            <li>Religion</li>
+                            <li>Nationality</li>
+                            <li>Political opinion</li>
+                            <li>Membership of a particular social group</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="convention-item invalid">
+                    <span class="conv-icon">⛔</span>
+                    <div>
+                        <strong>NOT Valid Asylum Grounds:</strong>
+                        <ul>
+                            <li>Economic hardship / poverty</li>
+                            <li>Unemployment</li>
+                            <li>Seeking better opportunities</li>
+                            <li>Personal/family disputes</li>
+                            <li>General crime (as victim)</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="convention-item warning">
+                    <span class="conv-icon">⚠️</span>
+                    <div>
+                        <strong>Safe Third Country Rule:</strong>
+                        <p>Applicants must claim asylum in the FIRST safe country they reach. Traveling through Kenya, Tanzania, Zambia, Zimbabwe etc. without claiming asylum there significantly weakens the claim.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results Panel -->
+    <div class="assessment-result-col">
+        <div id="resultPanel" class="card result-panel">
+            <div class="result-placeholder">
+                <div class="result-placeholder-icon">🔍</div>
+                <p>Select a country and persecution type to see the assessment</p>
+            </div>
+        </div>
+
+        <!-- Country Database -->
+        <div class="card">
+            <div class="card-header"><h3>🌍 Country Conflict Intelligence Database</h3></div>
+            <div class="country-legend">
+                <span class="cl-item cl-critical">CRITICAL</span>
+                <span class="cl-item cl-high">HIGH</span>
+                <span class="cl-item cl-medium">MEDIUM</span>
+                <span class="cl-item cl-low">LOW</span>
+                <span class="cl-item cl-very-low">VERY LOW</span>
+            </div>
+            <div class="table-wrapper">
+                <table class="data-table data-table-sm">
+                    <thead>
+                        <tr>
+                            <th>Country</th>
+                            <th>Region</th>
+                            <th>Conflict Level</th>
+                            <th>Active War</th>
+                            <th>UNHCR</th>
+                            <th>Fraud Risk</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for code, info in countries.countries.items() | sort(attribute='1.name') %}
+                        <tr>
+                            <td><strong>{{ info.name }}</strong></td>
+                            <td>{{ info.region }}</td>
+                            <td><span class="conflict-badge conflict-{{ info.conflict_level | lower | replace(' ', '-') | replace('/', '') }}">{{ info.conflict_level }}</span></td>
+                            <td>{{ '⚠️ YES' if info.conflict_active else '✅ No' }}</td>
+                            <td>{{ '✅' if info.unhcr_designated else '—' }}</td>
+                            <td>{% if info.get('fraud_risk') %}<span class="fraud-badge">{{ info.fraud_risk }}</span>{% else %}—{% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function getFormData() {
+    const country = document.getElementById('a_country').value;
+    const persecution = document.getElementById('a_persecution').value;
+    const safe = document.querySelector('input[name="a_safe"]:checked')?.value || '0';
+    const docs = document.querySelector('input[name="a_docs"]:checked')?.value || '0';
+    const prev = document.querySelector('input[name="a_prev"]:checked')?.value || 'no';
+    return { country_code: country, persecution_type: persecution,
+             traveled_through_safe_countries: safe,
+             has_passport: docs, has_id_document: docs,
+             previous_asylum_apps: prev === 'yes' ? 'Applied elsewhere' : '',
+             claim_narrative: 'Standard length narrative provided for assessment.' };
+}
+
+function updateAssessment() {
+    const data = getFormData();
+    if (!data.country_code) return;
+
+    fetch('/api/assess', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+    }).then(r => r.json()).then(renderResult);
+}
+
+function runFullAssessment() {
+    updateAssessment();
+}
+
+function renderResult(result) {
+    const panel = document.getElementById('resultPanel');
+    const scoreColor = result.score >= 70 ? '#27ae60' : result.score >= 40 ? '#f39c12' : '#e74c3c';
+    const scoreLabel = result.score >= 70 ? 'LIKELY QUALIFIES' : result.score >= 40 ? 'BORDERLINE — INVESTIGATE' : 'LIKELY DOES NOT QUALIFY';
+
+    panel.innerHTML = `
+        <div class="card-header"><h3>📊 Assessment Result</h3></div>
+
+        <div class="result-score-row">
+            <div class="result-score-circle" style="border-color: ${scoreColor}; color: ${scoreColor}">
+                <div class="result-score-num">${result.score}</div>
+                <div class="result-score-max">/100</div>
+            </div>
+            <div class="result-score-details">
+                <div class="result-verdict" style="color: ${scoreColor}">${scoreLabel}</div>
+                <div class="result-risk">Risk: <strong>${result.risk_level}</strong></div>
+                <div class="result-action">Recommended: <strong>${result.recommended_status}</strong></div>
+            </div>
+        </div>
+
+        <div class="result-bar-wrap">
+            <div class="result-bar" style="width: ${result.score}%; background: ${scoreColor}"></div>
+        </div>
+
+        ${result.country_info && result.country_info.name ? `
+        <div class="result-country-section">
+            <h4>🌍 ${result.country_info.name}</h4>
+            <p><strong>Conflict:</strong> ${result.country_info.conflict_level} | <strong>Active War:</strong> ${result.country_info.conflict_active ? '⚠️ YES' : '✅ No'}</p>
+            <p><strong>Assessment:</strong> ${result.eligibility_recommendation}</p>
+        </div>` : ''}
+
+        <div class="result-flags">
+            ${result.positives.map(p => `<div class="flag-item flag-positive">${p}</div>`).join('')}
+            ${result.flags.map(f => `<div class="flag-item flag-negative">${f}</div>`).join('')}
+        </div>
+
+        ${!result.persecution_valid ? `
+        <div class="result-invalid-claim">
+            ⛔ <strong>INVALID CLAIM TYPE:</strong> ${result.persecution_description}
+            Economic migration and poverty are NOT valid asylum grounds.
+        </div>` : ''}
+
+        <div class="result-actions">
+            <a href="/register" class="btn btn-primary">Proceed to Full Registration</a>
+        </div>
+    `;
+}
+</script>
+{% endblock %}

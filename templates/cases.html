@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Case Management — SA Home Affairs{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>📁 Case Management</h1>
+    <p class="page-subtitle">All asylum seeker cases — filter, search, and manage</p>
+    <a href="{{ url_for('register') }}" class="btn btn-primary">+ Register New Applicant</a>
+</div>
+
+<!-- Filters -->
+<div class="filter-bar">
+    <form method="GET" class="filter-form">
+        <div class="filter-group">
+            <input type="text" name="search" class="form-input filter-input" placeholder="🔍 Search name, case #, nationality..."
+                   value="{{ filters.search }}">
+        </div>
+        <div class="filter-group">
+            <select name="status" class="form-input filter-select">
+                <option value="">All Statuses</option>
+                {% for s in statuses %}
+                <option value="{{ s.status }}" {% if filters.status == s.status %}selected{% endif %}>{{ s.status }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-group">
+            <select name="risk" class="form-input filter-select">
+                <option value="">All Risk Levels</option>
+                {% for r in risk_levels %}
+                <option value="{{ r.risk_level }}" {% if filters.risk == r.risk_level %}selected{% endif %}>{{ r.risk_level }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-group">
+            <select name="country" class="form-input filter-select">
+                <option value="">All Countries</option>
+                {% for c in all_countries %}
+                <option value="{{ c.country_of_origin }}" {% if filters.country == c.country_of_origin %}selected{% endif %}>{{ c.country_of_origin }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-group">
+            <label class="form-label" for="date_from">Registered from</label>
+            <input type="date" id="date_from" name="date_from" class="form-input filter-input" value="{{ filters.date_from }}">
+        </div>
+        <div class="filter-group">
+            <label class="form-label" for="date_to">Registered to</label>
+            <input type="date" id="date_to" name="date_to" class="form-input filter-input" value="{{ filters.date_to }}">
+        </div>
+        <button type="submit" class="btn btn-primary">Filter</button>
+        <a href="{{ url_for('cases') }}" class="btn btn-outline">Clear</a>
+    </form>
+    <div class="results-count">
+        <strong>{{ applicants | length }}</strong> case(s) found
+    </div>
+</div>
+
+{% if applicants %}
+<div class="card">
+    <div class="table-wrapper">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Case Number</th>
+                    <th>Applicant</th>
+                    <th>Country of Origin</th>
+                    <th>Eligibility Score</th>
+                    <th>Status</th>
+                    <th>Risk Level</th>
+                    <th>Entry Method</th>
+                    <th>Registered</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for app in applicants %}
+                <tr class="{% if app.risk_level in ['High Risk', 'Very High Risk'] %}row-high-risk{% elif app.risk_level == 'Low Risk' %}row-low-risk{% endif %}">
+                    <td>
+                        <a href="{{ url_for('case_detail', case_number=app.case_number) }}" class="case-num">{{ app.case_number }}</a>
+                    </td>
+                    <td>
+                        <div class="applicant-cell">
+                            <div class="applicant-name">{{ app.first_name }} {{ app.last_name }}</div>
+                            <div class="applicant-nat">{{ app.nationality }}</div>
+                        </div>
+                    </td>
+                    <td>{{ app.country_of_origin }}</td>
+                    <td>
+                        <div class="score-bar-wrap">
+                            <div class="score-bar {% if app.eligibility_score >= 70 %}score-high{% elif app.eligibility_score >= 40 %}score-medium{% else %}score-low{% endif %}"
+                                 style="width: {{ app.eligibility_score }}%"></div>
+                            <span class="score-val">{{ app.eligibility_score }}/100</span>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="status-badge">{{ app.status }}</span>
+                    </td>
+                    <td>
+                        <span class="risk-badge risk-{{ app.risk_level | lower | replace(' ', '-') }}">{{ app.risk_level }}</span>
+                    </td>
+                    <td>{{ app.entry_method or '—' }}</td>
+                    <td>{{ app.registration_date[:10] if app.registration_date else '—' }}</td>
+                    <td>
+                        <a href="{{ url_for('case_detail', case_number=app.case_number) }}" class="btn btn-xs btn-primary">View</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="empty-state">
+    <div class="empty-icon">📂</div>
+    <p>No cases match your filters.</p>
+    {% if filters.search or filters.status or filters.risk or filters.country or filters.date_from or filters.date_to %}
+        <a href="{{ url_for('cases') }}" class="btn btn-outline">Clear Filters</a>
+    {% else %}
+        <a href="{{ url_for('register') }}" class="btn btn-primary">Register First Applicant</a>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}
