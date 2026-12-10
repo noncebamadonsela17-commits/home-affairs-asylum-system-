@@ -37,6 +37,13 @@
         .default-logins table { width: 100%; border-collapse: collapse; }
         .default-logins td { padding: 2px 6px; }
         .default-logins td:first-child { font-weight: 600; }
+        @media (max-width: 768px) {
+            .login-wrap { padding: 1rem; align-items: flex-start; }
+            .login-header, .login-body { padding: 1.25rem; }
+            .login-title { font-size: 1.1rem; }
+            .login-input { font-size: 16px; min-height: 44px; }
+            .login-btn { min-height: 44px; }
+        }
     </style>
 </head>
 <body>

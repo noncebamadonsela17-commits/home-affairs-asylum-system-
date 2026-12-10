@@ -12,8 +12,10 @@ New in v2.0:
 """
 
 from flask import (Flask, render_template, request, redirect,
-                   url_for, jsonify, flash, session, g, Response)
-import csv, io, json, os, sqlite3
+                   url_for, jsonify, flash, session, g, Response,
+                   abort, send_from_directory)
+import csv, io, json, os, re, sqlite3
+from werkzeug.utils import secure_filename
 from datetime import datetime, date, timedelta
 from werkzeug.security import generate_password_hash
 
@@ -23,6 +25,7 @@ from database   import (get_db, init_db, next_case_number, log_case_action,
 from auth       import (login_required, role_required, authenticate,
                         get_current_user, create_user, seed_default_users,
                         flag_published_passwords, update_password,
+                        set_temporary_password,
                         safe_next_url, ROLE_COLOURS, ROLE_LEVELS)
 from notifications import (send_status_notification, send_status_sms,
                             send_interview_notification, get_notification_log)
@@ -45,6 +48,18 @@ ALLOWED_DECISIONS = {'Approved', 'Rejected'}
 FINAL_STATUSES = {'Approved', 'Rejected', 'Deported'}
 
 
+def _iso_date(value):
+    """Return YYYY-MM-DD, or an empty string when the value is not a real date."""
+    value = (value or '').strip()
+    if not value:
+        return ''
+    try:
+        datetime.strptime(value, '%Y-%m-%d')
+    except ValueError:
+        return ''
+    return value
+
+
 def can_record_final_decision():
     """Senior Officer and above may approve, reject, or deport."""
     level = ROLE_LEVELS.get(session.get('user_role', ''), 0)
@@ -52,6 +67,36 @@ def can_record_final_decision():
 
 BASE_DIR       = os.path.dirname(__file__)
 COUNTRIES_FILE = os.path.join(BASE_DIR, 'data', 'countries.json')
+UPLOAD_DIR     = os.path.join(BASE_DIR, 'uploads')
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+ALLOWED_UPLOAD_EXTENSIONS = {'.pdf', '.jpg', '.jpeg', '.png'}
+DOCUMENT_TYPES = {
+    'passport': 'Passport scan',
+    'id': 'ID',
+    'photo': 'Photo',
+}
+
+
+def _case_upload_dir(case_number):
+    """Folder for one case. Reject anything that is not a real case number."""
+    if not re.fullmatch(r'SA-ASY-\d{4}-\d{6}', case_number or ''):
+        return None
+    return os.path.join(UPLOAD_DIR, case_number)
+
+
+def list_case_documents(case_number):
+    folder = _case_upload_dir(case_number)
+    if not folder:
+        return []
+    index_path = os.path.join(folder, 'index.json')
+    if not os.path.isfile(index_path):
+        return []
+    try:
+        with open(index_path, encoding='utf-8') as handle:
+            entries = json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return []
+    return entries if isinstance(entries, list) else []
 
 
 # ─────────────────────────────────────────────
@@ -329,6 +374,67 @@ def dashboard():
         conflict_summary=conflict_summary)
 
 
+# Fields the registration form marks as required. A blank value must not create a case.
+REQUIRED_REGISTRATION_FIELDS = (
+    ('first_name', 'First Name(s)'),
+    ('last_name', 'Last Name / Surname'),
+    ('gender', 'Gender'),
+    ('nationality', 'Nationality'),
+    ('country_code', 'Country of Origin'),
+    ('date_of_arrival', 'Date of Arrival in South Africa'),
+    ('persecution_type', 'Primary Reason for Asylum Claim'),
+    ('reason_for_claim', 'Brief Reason'),
+    ('claim_narrative', 'Detailed Claim Narrative'),
+)
+
+
+def _parse_registration_date(value):
+    """Return a real calendar date, or None when the text is not a possible date."""
+    try:
+        return date.fromisoformat((value or '').strip())
+    except ValueError:
+        return None
+
+
+def _oldest_possible_date(today):
+    """A living applicant cannot have a date more than 120 years ago."""
+    try:
+        return today.replace(year=today.year - 120)
+    except ValueError:
+        return today.replace(year=today.year - 120, day=28)
+
+
+def registration_field_errors(data):
+    """Name each required field that is missing and each date that cannot exist."""
+    errors = {}
+    for key, label in REQUIRED_REGISTRATION_FIELDS:
+        if not (data.get(key) or '').strip():
+            errors[key] = f'{label} is required.'
+
+    today = date.today()
+    oldest = _oldest_possible_date(today)
+    dob_raw = (data.get('date_of_birth') or '').strip()
+    arrival_raw = (data.get('date_of_arrival') or '').strip()
+    dob = _parse_registration_date(dob_raw) if dob_raw else None
+    arrival = _parse_registration_date(arrival_raw) if arrival_raw else None
+
+    if dob_raw:
+        if dob is None or dob < oldest:
+            errors['date_of_birth'] = 'Date of Birth is not a possible date.'
+        elif dob > today:
+            errors['date_of_birth'] = 'Date of Birth cannot be in the future.'
+
+    if arrival_raw and 'date_of_arrival' not in errors:
+        if arrival is None or arrival < oldest:
+            errors['date_of_arrival'] = 'Date of Arrival in South Africa is not a possible date.'
+        elif arrival > today:
+            errors['date_of_arrival'] = 'Date of Arrival in South Africa cannot be in the future.'
+        elif dob and 'date_of_birth' not in errors and arrival < dob:
+            errors['date_of_arrival'] = 'Date of Arrival in South Africa cannot be before Date of Birth.'
+
+    return errors
+
+
 # ─────────────────────────────────────────────
 # REGISTRATION
 # ─────────────────────────────────────────────
@@ -339,6 +445,13 @@ def register():
 
     if request.method == 'POST':
         data = request.form.to_dict()
+        field_errors = registration_field_errors(data)
+        if field_errors:
+            return render_template(
+                'register.html', countries=countries, data=data,
+                duplicates=[], field_errors=field_errors,
+            )
+
         country_code = data.get('country_code', '')
         country_info = country_for_score(country_code, countries)
         score        = calculate_eligibility_score(data, countries, country_info)
@@ -489,11 +602,24 @@ def cases():
     rf     = request.args.get('risk', '')
     cf     = request.args.get('country', '')
     search = request.args.get('search', '')
+    date_from = _iso_date(request.args.get('date_from', ''))
+    date_to = _iso_date(request.args.get('date_to', ''))
+    apply_from, apply_to = date_from, date_to
+    if apply_from and apply_to and apply_from > apply_to:
+        flash('The From date is after the To date, so the dates were not applied.', 'warning')
+        apply_from = ''
+        apply_to = ''
 
     query, params = "SELECT * FROM applicants WHERE 1=1", []
     if sf:     query += " AND status = ?";              params.append(sf)
     if rf:     query += " AND risk_level = ?";          params.append(rf)
     if cf:     query += " AND country_of_origin = ?";   params.append(cf)
+    if apply_from:
+        query += " AND date(registration_date) >= date(?)"
+        params.append(apply_from)
+    if apply_to:
+        query += " AND date(registration_date) <= date(?)"
+        params.append(apply_to)
     if search:
         query += " AND (case_number LIKE ? OR first_name LIKE ? OR last_name LIKE ? OR nationality LIKE ?)"
         params.extend([f'%{search}%']*4)
@@ -508,7 +634,8 @@ def cases():
     return render_template('cases.html', applicants=applicants,
                            statuses=statuses, risk_levels=risk_levels,
                            all_countries=all_countries,
-                           filters=dict(status=sf, risk=rf, country=cf, search=search))
+                           filters=dict(status=sf, risk=rf, country=cf, search=search,
+                                        date_from=date_from, date_to=date_to))
 
 
 @app.route('/case/<case_number>')
@@ -537,9 +664,83 @@ def case_detail(case_number):
             country_info = dict(info); country_info['code'] = code
             break
 
+    documents = list_case_documents(case_number)
     return render_template('case_detail.html', applicant=applicant, history=history,
                            alerts=alerts, country_info=country_info, countries=countries,
-                           interviews=interviews, notif_log=notif_log)
+                           interviews=interviews, notif_log=notif_log, documents=documents)
+
+
+@app.route('/case/<case_number>/documents', methods=['POST'])
+@login_required
+def upload_case_document(case_number):
+    folder = _case_upload_dir(case_number)
+    if folder is None:
+        flash('Case not found.', 'danger')
+        return redirect(url_for('cases'))
+
+    conn = get_db()
+    exists = conn.execute(
+        "SELECT 1 FROM applicants WHERE case_number = ?", (case_number,)
+    ).fetchone()
+    conn.close()
+    if not exists:
+        flash('Case not found.', 'danger')
+        return redirect(url_for('cases'))
+
+    kind = request.form.get('document_type', '')
+    if kind not in DOCUMENT_TYPES:
+        flash('Choose a passport scan, an ID, or a photo.', 'danger')
+        return redirect(url_for('case_detail', case_number=case_number))
+
+    upload = request.files.get('document')
+    original = secure_filename(upload.filename) if upload and upload.filename else ''
+    ext = os.path.splitext(original)[1].lower()
+    if not original or ext not in ALLOWED_UPLOAD_EXTENSIONS:
+        flash('That file type is not allowed. Use a PDF, JPG, or PNG.', 'danger')
+        return redirect(url_for('case_detail', case_number=case_number))
+
+    data = upload.read(MAX_UPLOAD_BYTES + 1)
+    if not data:
+        flash('That file is empty.', 'danger')
+        return redirect(url_for('case_detail', case_number=case_number))
+    if len(data) > MAX_UPLOAD_BYTES:
+        flash('That file is too large. The limit is 5 MB.', 'danger')
+        return redirect(url_for('case_detail', case_number=case_number))
+
+    os.makedirs(folder, exist_ok=True)
+    stored = f"{kind}_{datetime.now().strftime('%Y%m%d%H%M%S')}_{original}"
+    with open(os.path.join(folder, stored), 'wb') as handle:
+        handle.write(data)
+
+    entries = list_case_documents(case_number)
+    entries.append({
+        'label': DOCUMENT_TYPES[kind],
+        'filename': original,
+        'stored': stored,
+        'uploaded_at': datetime.now().strftime('%Y-%m-%d %H:%M'),
+    })
+    with open(os.path.join(folder, 'index.json'), 'w', encoding='utf-8') as handle:
+        json.dump(entries, handle)
+
+    officer = session.get('user_full_name', 'Officer')
+    log_case_action(
+        case_number, 'Document uploaded',
+        f"{DOCUMENT_TYPES[kind]}: {original}", officer,
+    )
+    flash(f'{DOCUMENT_TYPES[kind]} saved.', 'success')
+    return redirect(url_for('case_detail', case_number=case_number))
+
+
+@app.route('/case/<case_number>/documents/<stored>')
+@login_required
+def download_case_document(case_number, stored):
+    folder = _case_upload_dir(case_number)
+    if folder is None or not re.fullmatch(r'[A-Za-z0-9._-]+', stored or ''):
+        abort(404)
+    known = {item.get('stored') for item in list_case_documents(case_number)}
+    if stored not in known or not os.path.isfile(os.path.join(folder, stored)):
+        abort(404)
+    return send_from_directory(folder, stored, as_attachment=True)
 
 
 @app.route('/case/<case_number>/update', methods=['POST'])
@@ -573,6 +774,10 @@ def update_case(case_number):
     if requested_risk and requested_risk not in ALLOWED_RISKS:
         conn.close()
         flash('That risk level is not recognised.', 'danger')
+        return redirect(url_for('case_detail', case_number=case_number))
+    if requested_status == 'Appealed':
+        conn.close()
+        flash('Record an appeal with a reason. A Senior Officer or above does this on a decided case.', 'danger')
         return redirect(url_for('case_detail', case_number=case_number))
 
     if not can_record_final_decision():
@@ -626,6 +831,45 @@ def update_case(case_number):
 
     conn.close()
     flash(f'Case {case_number} updated.', 'success')
+    return redirect(url_for('case_detail', case_number=case_number))
+
+
+@app.route('/case/<case_number>/appeal', methods=['POST'])
+@login_required
+def file_appeal(case_number):
+    """A Senior Officer or above records an appeal on a decided case."""
+    if not can_record_final_decision():
+        flash('Access denied. A Senior Officer or above records an appeal.', 'danger')
+        return redirect(url_for('case_detail', case_number=case_number))
+
+    reason = (request.form.get('appeal_reason') or '').strip()
+    if not reason:
+        flash('An appeal needs a reason.', 'danger')
+        return redirect(url_for('case_detail', case_number=case_number))
+
+    conn = get_db()
+    applicant = conn.execute(
+        "SELECT * FROM applicants WHERE case_number = ?", (case_number,)
+    ).fetchone()
+    if not applicant:
+        conn.close()
+        flash('Case not found.', 'danger')
+        return redirect(url_for('cases'))
+    if applicant['status'] not in FINAL_STATUSES:
+        conn.close()
+        flash('An appeal can only be recorded on a decided case.', 'danger')
+        return redirect(url_for('case_detail', case_number=case_number))
+
+    officer = session.get('user_full_name', 'Officer')
+    now = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    conn.execute(
+        "UPDATE applicants SET appeal_filed = 1, status = ?, last_updated = ? WHERE case_number = ?",
+        ('Appealed', now, case_number),
+    )
+    conn.commit()
+    conn.close()
+    log_case_action(case_number, 'Appeal filed', reason, officer)
+    flash(f'Appeal recorded on {case_number}.', 'success')
     return redirect(url_for('case_detail', case_number=case_number))
 
 
@@ -1016,6 +1260,42 @@ def resolve_alert(alert_id):
 # ─────────────────────────────────────────────
 # USER MANAGEMENT (Admin/Supervisor only)
 # ─────────────────────────────────────────────
+@app.route('/audit')
+@login_required
+@role_required('Admin')
+def audit_log():
+    officer = request.args.get('officer', '').strip()
+    case_number = request.args.get('case', '').strip()
+    on_date = _iso_date(request.args.get('date', ''))
+
+    query = "SELECT * FROM case_history WHERE 1=1"
+    params = []
+    if officer:
+        query += " AND officer = ?"
+        params.append(officer)
+    if case_number:
+        query += " AND case_number LIKE ?"
+        params.append(f"%{case_number}%")
+    if on_date:
+        query += " AND date(timestamp) = date(?)"
+        params.append(on_date)
+    query += " ORDER BY timestamp DESC"
+
+    conn = get_db()
+    rows = conn.execute(query, params).fetchall()
+    officers = conn.execute(
+        "SELECT DISTINCT officer FROM case_history "
+        "WHERE officer IS NOT NULL AND officer != '' ORDER BY officer"
+    ).fetchall()
+    conn.close()
+    return render_template(
+        'audit.html',
+        rows=rows,
+        officers=officers,
+        filters=dict(officer=officer, case=case_number, date=on_date),
+    )
+
+
 @app.route('/users')
 @login_required
 @role_required('Supervisor')
@@ -1052,6 +1332,18 @@ def toggle_user(user_id):
         conn.commit()
     conn.close()
     flash('User status updated.', 'success')
+    return redirect(url_for('manage_users'))
+
+
+@app.route('/users/<int:user_id>/temporary-password', methods=['POST'])
+@login_required
+@role_required('Admin')
+def issue_temporary_password(user_id):
+    if user_id == session.get('user_id'):
+        flash('Use Change password for your own account.', 'danger')
+        return redirect(url_for('manage_users'))
+    ok, msg = set_temporary_password(user_id, request.form.get('temporary_password', ''))
+    flash(msg, 'success' if ok else 'danger')
     return redirect(url_for('manage_users'))
 
 
@@ -1144,4 +1436,8 @@ if __name__ == '__main__':
     if config.FLASK_DEBUG:
         print("  [WARN] Debugger is ON. Use this only on your own machine.")
     print("  Press Ctrl+C to stop\n")
-    app.run(debug=config.FLASK_DEBUG, host='127.0.0.1', port=config.PORT)
+    app.run(
+        debug=config.FLASK_DEBUG,
+        host=os.environ.get('FLASK_HOST', '127.0.0.1'),
+        port=config.PORT,
+    )

@@ -35,3 +35,6 @@ desktop.ini
 
 # Temp
 *.tmp
+
+# Case documents uploaded by officers
+uploads/
