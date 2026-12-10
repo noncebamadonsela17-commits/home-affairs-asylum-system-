@@ -166,6 +166,29 @@ def update_password(user_id, current_password, new_password):
         conn.close()
 
 
+def set_temporary_password(user_id, temporary_password):
+    """Replace an officer's password with a temporary one. The old password is not returned."""
+    temporary_password = temporary_password or ''
+    if len(temporary_password) < 8 or len(temporary_password) > 128:
+        return False, "Password must be between 8 and 128 characters."
+
+    conn = get_db()
+    try:
+        user = conn.execute('SELECT id, password_hash FROM users WHERE id = ?', (user_id,)).fetchone()
+        if not user:
+            return False, "That officer does not exist."
+        if check_password_hash(user['password_hash'], temporary_password):
+            return False, "Choose a temporary password that is different from the current one."
+        conn.execute(
+            'UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = ?',
+            (generate_password_hash(temporary_password), user_id),
+        )
+        conn.commit()
+        return True, "Temporary password saved. They must choose a new one at the next sign-in."
+    finally:
+        conn.close()
+
+
 def _write_credential_file(lines):
     """Store temporary passwords outside git. The login page does not show them."""
     os.makedirs(os.path.dirname(_CREDENTIALS_FILE), exist_ok=True)
