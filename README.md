@@ -75,6 +75,17 @@ python -m venv .venv
 
 On Windows you can double-click `run.bat` instead of the last three commands. That uses the Python already on your PATH.
 
+### Docker
+
+From this folder, these two commands start the app with its own empty database:
+
+```bash
+docker compose build
+docker compose up
+```
+
+Open **http://localhost:5000**. The first start creates the database inside Docker. It does not use the database on your computer. Press Ctrl+C to stop it.
+
 ### Access the system
 Open your browser and go to: **http://localhost:5000**
 

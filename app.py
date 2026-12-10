@@ -1354,4 +1354,8 @@ if __name__ == '__main__':
     if config.FLASK_DEBUG:
         print("  [WARN] Debugger is ON. Use this only on your own machine.")
     print("  Press Ctrl+C to stop\n")
-    app.run(debug=config.FLASK_DEBUG, host='127.0.0.1', port=config.PORT)
+    app.run(
+        debug=config.FLASK_DEBUG,
+        host=os.environ.get('FLASK_HOST', '127.0.0.1'),
+        port=config.PORT,
+    )

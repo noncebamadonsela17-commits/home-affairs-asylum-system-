@@ -1,0 +1,12 @@
+.venv
+venv
+env
+__pycache__
+*.pyc
+.env
+data/*.db
+data/initial_credentials.txt
+data/runtime.env
+data/live_conflict_cache.json
+uploads
+.git
