@@ -45,6 +45,18 @@ ALLOWED_DECISIONS = {'Approved', 'Rejected'}
 FINAL_STATUSES = {'Approved', 'Rejected', 'Deported'}
 
 
+def _iso_date(value):
+    """Return YYYY-MM-DD, or an empty string when the value is not a real date."""
+    value = (value or '').strip()
+    if not value:
+        return ''
+    try:
+        datetime.strptime(value, '%Y-%m-%d')
+    except ValueError:
+        return ''
+    return value
+
+
 def can_record_final_decision():
     """Senior Officer and above may approve, reject, or deport."""
     level = ROLE_LEVELS.get(session.get('user_role', ''), 0)
@@ -984,6 +996,42 @@ def resolve_alert(alert_id):
 # ─────────────────────────────────────────────
 # USER MANAGEMENT (Admin/Supervisor only)
 # ─────────────────────────────────────────────
+@app.route('/audit')
+@login_required
+@role_required('Admin')
+def audit_log():
+    officer = request.args.get('officer', '').strip()
+    case_number = request.args.get('case', '').strip()
+    on_date = _iso_date(request.args.get('date', ''))
+
+    query = "SELECT * FROM case_history WHERE 1=1"
+    params = []
+    if officer:
+        query += " AND officer = ?"
+        params.append(officer)
+    if case_number:
+        query += " AND case_number LIKE ?"
+        params.append(f"%{case_number}%")
+    if on_date:
+        query += " AND date(timestamp) = date(?)"
+        params.append(on_date)
+    query += " ORDER BY timestamp DESC"
+
+    conn = get_db()
+    rows = conn.execute(query, params).fetchall()
+    officers = conn.execute(
+        "SELECT DISTINCT officer FROM case_history "
+        "WHERE officer IS NOT NULL AND officer != '' ORDER BY officer"
+    ).fetchall()
+    conn.close()
+    return render_template(
+        'audit.html',
+        rows=rows,
+        officers=officers,
+        filters=dict(officer=officer, case=case_number, date=on_date),
+    )
+
+
 @app.route('/users')
 @login_required
 @role_required('Supervisor')
