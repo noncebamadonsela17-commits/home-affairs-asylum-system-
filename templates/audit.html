@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Audit log — SA Home Affairs{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>📋 Audit log</h1>
+    <p class="page-subtitle">Case views and changes, by officer, case, and date</p>
+</div>
+
+<div class="filter-bar">
+    <form method="GET" class="filter-form">
+        <div class="filter-group">
+            <label class="form-label" for="officer">Officer</label>
+            <select name="officer" id="officer" class="form-input filter-select">
+                <option value="">All officers</option>
+                {% for person in officers %}
+                <option value="{{ person.officer }}" {% if filters.officer == person.officer %}selected{% endif %}>{{ person.officer }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-group">
+            <label class="form-label" for="case">Case number</label>
+            <input type="text" name="case" id="case" class="form-input filter-input" placeholder="SA-ASY-..." value="{{ filters.case }}">
+        </div>
+        <div class="filter-group">
+            <label class="form-label" for="date">Date</label>
+            <input type="date" name="date" id="date" class="form-input filter-input" value="{{ filters.date }}">
+        </div>
+        <button type="submit" class="btn btn-primary">Filter</button>
+        <a href="{{ url_for('audit_log') }}" class="btn btn-outline">Clear</a>
+    </form>
+    <div class="results-count">
+        <strong>{{ rows | length }}</strong> record(s)
+    </div>
+</div>
+
+<div class="card">
+    {% if rows %}
+    <div class="table-wrapper">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Officer</th>
+                    <th>Case</th>
+                    <th>Action</th>
+                    <th>Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <td>{{ row.timestamp[:16] if row.timestamp else '—' }}</td>
+                    <td>{{ row.officer or '—' }}</td>
+                    <td>
+                        <a href="{{ url_for('case_detail', case_number=row.case_number) }}" class="case-num">{{ row.case_number }}</a>
+                    </td>
+                    <td><strong>{{ row.action }}</strong></td>
+                    <td>{{ row.details or '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-icon">📋</div>
+        <p>No audit records match these filters.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
