@@ -45,6 +45,18 @@ ALLOWED_DECISIONS = {'Approved', 'Rejected'}
 FINAL_STATUSES = {'Approved', 'Rejected', 'Deported'}
 
 
+def _iso_date(value):
+    """Return YYYY-MM-DD, or an empty string when the value is not a real date."""
+    value = (value or '').strip()
+    if not value:
+        return ''
+    try:
+        datetime.strptime(value, '%Y-%m-%d')
+    except ValueError:
+        return ''
+    return value
+
+
 def can_record_final_decision():
     """Senior Officer and above may approve, reject, or deport."""
     level = ROLE_LEVELS.get(session.get('user_role', ''), 0)
@@ -489,11 +501,24 @@ def cases():
     rf     = request.args.get('risk', '')
     cf     = request.args.get('country', '')
     search = request.args.get('search', '')
+    date_from = _iso_date(request.args.get('date_from', ''))
+    date_to = _iso_date(request.args.get('date_to', ''))
+    apply_from, apply_to = date_from, date_to
+    if apply_from and apply_to and apply_from > apply_to:
+        flash('The From date is after the To date, so the dates were not applied.', 'warning')
+        apply_from = ''
+        apply_to = ''
 
     query, params = "SELECT * FROM applicants WHERE 1=1", []
     if sf:     query += " AND status = ?";              params.append(sf)
     if rf:     query += " AND risk_level = ?";          params.append(rf)
     if cf:     query += " AND country_of_origin = ?";   params.append(cf)
+    if apply_from:
+        query += " AND date(registration_date) >= date(?)"
+        params.append(apply_from)
+    if apply_to:
+        query += " AND date(registration_date) <= date(?)"
+        params.append(apply_to)
     if search:
         query += " AND (case_number LIKE ? OR first_name LIKE ? OR last_name LIKE ? OR nationality LIKE ?)"
         params.extend([f'%{search}%']*4)
@@ -508,7 +533,8 @@ def cases():
     return render_template('cases.html', applicants=applicants,
                            statuses=statuses, risk_levels=risk_levels,
                            all_countries=all_countries,
-                           filters=dict(status=sf, risk=rf, country=cf, search=search))
+                           filters=dict(status=sf, risk=rf, country=cf, search=search,
+                                        date_from=date_from, date_to=date_to))
 
 
 @app.route('/case/<case_number>')
