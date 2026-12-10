@@ -39,6 +39,14 @@
                 {% endfor %}
             </select>
         </div>
+        <div class="filter-group">
+            <label class="form-label" for="date_from">Registered from</label>
+            <input type="date" id="date_from" name="date_from" class="form-input filter-input" value="{{ filters.date_from }}">
+        </div>
+        <div class="filter-group">
+            <label class="form-label" for="date_to">Registered to</label>
+            <input type="date" id="date_to" name="date_to" class="form-input filter-input" value="{{ filters.date_to }}">
+        </div>
         <button type="submit" class="btn btn-primary">Filter</button>
         <a href="{{ url_for('cases') }}" class="btn btn-outline">Clear</a>
     </form>
@@ -105,7 +113,7 @@
 <div class="empty-state">
     <div class="empty-icon">📂</div>
     <p>No cases match your filters.</p>
-    {% if filters.search or filters.status or filters.risk or filters.country %}
+    {% if filters.search or filters.status or filters.risk or filters.country or filters.date_from or filters.date_to %}
         <a href="{{ url_for('cases') }}" class="btn btn-outline">Clear Filters</a>
     {% else %}
         <a href="{{ url_for('register') }}" class="btn btn-primary">Register First Applicant</a>
