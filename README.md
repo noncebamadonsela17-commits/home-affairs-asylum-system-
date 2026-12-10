@@ -7,7 +7,7 @@ A full-stack web application that helps immigration officers register asylum app
 ![SQLite](https://img.shields.io/badge/Database-SQLite-orange?logo=sqlite)
 ![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker)
 
-> **Student project.** Built at WeThinkCode_ as a learning and civic-technology project. It is not affiliated with, endorsed by, or used by the South African Department of Home Affairs. Use test data only.
+> **Student team project.** Built at WeThinkCode_ as a learning and civic-technology project. It is not affiliated with, endorsed by, or used by the South African Department of Home Affairs. Use test data only.
 
 ---
 
@@ -215,12 +215,14 @@ The assessment rules are based on:
 
 ---
 
-## Author
+## Authors
 
-**Nonceba Madonsela**
-**Nkanyiso Nzimande**
+Built together by:
 
-[GitHub](https://github.com/noncebamadonsela17-commits) · [GitHub](https://github.com/nkanyisoCode)
+| Developer | GitHub |
+|---|---|
+| Nonceba Madonsela | [@noncebamadonsela17-commits](https://github.com/noncebamadonsela17-commits) |
+| NkanyisoCode | [@nkanyisoCode](https://github.com/nkanyisoCode) |
 
 ---
 
