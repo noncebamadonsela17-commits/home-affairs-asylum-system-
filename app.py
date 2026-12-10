@@ -12,8 +12,9 @@ New in v2.0:
 """
 
 from flask import (Flask, render_template, request, redirect,
-                   url_for, jsonify, flash, session, g)
-import json, os, sqlite3
+                   url_for, jsonify, flash, session, g, abort, send_from_directory)
+import json, os, re, sqlite3
+from werkzeug.utils import secure_filename
 from datetime import datetime, date, timedelta
 from werkzeug.security import generate_password_hash
 
@@ -64,6 +65,36 @@ def can_record_final_decision():
 
 BASE_DIR       = os.path.dirname(__file__)
 COUNTRIES_FILE = os.path.join(BASE_DIR, 'data', 'countries.json')
+UPLOAD_DIR     = os.path.join(BASE_DIR, 'uploads')
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+ALLOWED_UPLOAD_EXTENSIONS = {'.pdf', '.jpg', '.jpeg', '.png'}
+DOCUMENT_TYPES = {
+    'passport': 'Passport scan',
+    'id': 'ID',
+    'photo': 'Photo',
+}
+
+
+def _case_upload_dir(case_number):
+    """Folder for one case. Reject anything that is not a real case number."""
+    if not re.fullmatch(r'SA-ASY-\d{4}-\d{6}', case_number or ''):
+        return None
+    return os.path.join(UPLOAD_DIR, case_number)
+
+
+def list_case_documents(case_number):
+    folder = _case_upload_dir(case_number)
+    if not folder:
+        return []
+    index_path = os.path.join(folder, 'index.json')
+    if not os.path.isfile(index_path):
+        return []
+    try:
+        with open(index_path, encoding='utf-8') as handle:
+            entries = json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return []
+    return entries if isinstance(entries, list) else []
 
 
 # ─────────────────────────────────────────────
@@ -631,9 +662,83 @@ def case_detail(case_number):
             country_info = dict(info); country_info['code'] = code
             break
 
+    documents = list_case_documents(case_number)
     return render_template('case_detail.html', applicant=applicant, history=history,
                            alerts=alerts, country_info=country_info, countries=countries,
-                           interviews=interviews, notif_log=notif_log)
+                           interviews=interviews, notif_log=notif_log, documents=documents)
+
+
+@app.route('/case/<case_number>/documents', methods=['POST'])
+@login_required
+def upload_case_document(case_number):
+    folder = _case_upload_dir(case_number)
+    if folder is None:
+        flash('Case not found.', 'danger')
+        return redirect(url_for('cases'))
+
+    conn = get_db()
+    exists = conn.execute(
+        "SELECT 1 FROM applicants WHERE case_number = ?", (case_number,)
+    ).fetchone()
+    conn.close()
+    if not exists:
+        flash('Case not found.', 'danger')
+        return redirect(url_for('cases'))
+
+    kind = request.form.get('document_type', '')
+    if kind not in DOCUMENT_TYPES:
+        flash('Choose a passport scan, an ID, or a photo.', 'danger')
+        return redirect(url_for('case_detail', case_number=case_number))
+
+    upload = request.files.get('document')
+    original = secure_filename(upload.filename) if upload and upload.filename else ''
+    ext = os.path.splitext(original)[1].lower()
+    if not original or ext not in ALLOWED_UPLOAD_EXTENSIONS:
+        flash('That file type is not allowed. Use a PDF, JPG, or PNG.', 'danger')
+        return redirect(url_for('case_detail', case_number=case_number))
+
+    data = upload.read(MAX_UPLOAD_BYTES + 1)
+    if not data:
+        flash('That file is empty.', 'danger')
+        return redirect(url_for('case_detail', case_number=case_number))
+    if len(data) > MAX_UPLOAD_BYTES:
+        flash('That file is too large. The limit is 5 MB.', 'danger')
+        return redirect(url_for('case_detail', case_number=case_number))
+
+    os.makedirs(folder, exist_ok=True)
+    stored = f"{kind}_{datetime.now().strftime('%Y%m%d%H%M%S')}_{original}"
+    with open(os.path.join(folder, stored), 'wb') as handle:
+        handle.write(data)
+
+    entries = list_case_documents(case_number)
+    entries.append({
+        'label': DOCUMENT_TYPES[kind],
+        'filename': original,
+        'stored': stored,
+        'uploaded_at': datetime.now().strftime('%Y-%m-%d %H:%M'),
+    })
+    with open(os.path.join(folder, 'index.json'), 'w', encoding='utf-8') as handle:
+        json.dump(entries, handle)
+
+    officer = session.get('user_full_name', 'Officer')
+    log_case_action(
+        case_number, 'Document uploaded',
+        f"{DOCUMENT_TYPES[kind]}: {original}", officer,
+    )
+    flash(f'{DOCUMENT_TYPES[kind]} saved.', 'success')
+    return redirect(url_for('case_detail', case_number=case_number))
+
+
+@app.route('/case/<case_number>/documents/<stored>')
+@login_required
+def download_case_document(case_number, stored):
+    folder = _case_upload_dir(case_number)
+    if folder is None or not re.fullmatch(r'[A-Za-z0-9._-]+', stored or ''):
+        abort(404)
+    known = {item.get('stored') for item in list_case_documents(case_number)}
+    if stored not in known or not os.path.isfile(os.path.join(folder, stored)):
+        abort(404)
+    return send_from_directory(folder, stored, as_attachment=True)
 
 
 @app.route('/case/<case_number>/update', methods=['POST'])
