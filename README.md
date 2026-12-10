@@ -62,28 +62,29 @@ SMS:         Twilio (optional)
 
 ### Installation
 
-```bash
-# 1. Clone the repository
-git clone https://github.com/YOUR_USERNAME/home-affairs-asylum-system.git
-cd home-affairs-asylum-system
+These steps are for a new checkout. Do not copy another person's `.env`, `data/asylum_seekers.db`, or `data/initial_credentials.txt`. Those files are not in Git. This machine gets its own empty database and its own passwords.
 
-# 2. Install dependencies
-pip install -r requirements.txt
-
-# 3. Run the application
-python app.py
+```powershell
+git clone https://github.com/noncebamadonsela17-commits/home-affairs-asylum-system-.git
+cd home-affairs-asylum-system-
+git checkout develop
+python -m venv .venv
+.\.venv\Scripts\pip install -r requirements.txt
+.\.venv\Scripts\python app.py
 ```
 
-**Or on Windows — simply double-click `run.bat`**
+On Windows you can double-click `run.bat` instead of the last three commands. That uses the Python already on your PATH.
 
 ### Access the system
 Open your browser and go to: **http://localhost:5000**
 
 ### First sign-in
 
-The first run creates four officer accounts and writes one-time temporary passwords to `data/initial_credentials.txt`. That file is gitignored. Each person must choose a new password before the system will open. Delete the file once every account has signed in.
+The first run creates an empty case list and four officer accounts. It writes one-time temporary passwords to `data/initial_credentials.txt` on this computer only. Each person must choose a new password before the system will open. Delete that file once every account has signed in.
 
-Do not enter real applicant information until those passwords have been changed. Copy `.env.example` to `.env` and set a unique `SECRET_KEY` before running anywhere other than your own computer. If `SECRET_KEY` is missing, the app generates one and stores it in `.env`.
+If `.env` is missing, the app creates one and stores a new `SECRET_KEY` and `DATA_ENCRYPTION_KEY` in it. Leave those keys on this machine. Do not replace them with someone else's keys, or saved cases cannot be read. Email, SMS, and live conflict data are optional. Copy the matching lines from `.env.example` only if you have those accounts.
+
+Do not enter real applicant information until the temporary passwords have been changed.
 
 ---
 
