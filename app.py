@@ -23,6 +23,7 @@ from database   import (get_db, init_db, next_case_number, log_case_action,
 from auth       import (login_required, role_required, authenticate,
                         get_current_user, create_user, seed_default_users,
                         flag_published_passwords, update_password,
+                        set_temporary_password,
                         safe_next_url, ROLE_COLOURS, ROLE_LEVELS)
 from notifications import (send_status_notification, send_status_sms,
                             send_interview_notification, get_notification_log)
@@ -1020,6 +1021,18 @@ def toggle_user(user_id):
         conn.commit()
     conn.close()
     flash('User status updated.', 'success')
+    return redirect(url_for('manage_users'))
+
+
+@app.route('/users/<int:user_id>/temporary-password', methods=['POST'])
+@login_required
+@role_required('Admin')
+def issue_temporary_password(user_id):
+    if user_id == session.get('user_id'):
+        flash('Use Change password for your own account.', 'danger')
+        return redirect(url_for('manage_users'))
+    ok, msg = set_temporary_password(user_id, request.form.get('temporary_password', ''))
+    flash(msg, 'success' if ok else 'danger')
     return redirect(url_for('manage_users'))
 
 
