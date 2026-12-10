@@ -668,6 +668,10 @@ def update_case(case_number):
         conn.close()
         flash('That risk level is not recognised.', 'danger')
         return redirect(url_for('case_detail', case_number=case_number))
+    if requested_status == 'Appealed':
+        conn.close()
+        flash('Record an appeal with a reason. A Senior Officer or above does this on a decided case.', 'danger')
+        return redirect(url_for('case_detail', case_number=case_number))
 
     if not can_record_final_decision():
         changing_decision = bool(requested_decision)
@@ -720,6 +724,45 @@ def update_case(case_number):
 
     conn.close()
     flash(f'Case {case_number} updated.', 'success')
+    return redirect(url_for('case_detail', case_number=case_number))
+
+
+@app.route('/case/<case_number>/appeal', methods=['POST'])
+@login_required
+def file_appeal(case_number):
+    """A Senior Officer or above records an appeal on a decided case."""
+    if not can_record_final_decision():
+        flash('Access denied. A Senior Officer or above records an appeal.', 'danger')
+        return redirect(url_for('case_detail', case_number=case_number))
+
+    reason = (request.form.get('appeal_reason') or '').strip()
+    if not reason:
+        flash('An appeal needs a reason.', 'danger')
+        return redirect(url_for('case_detail', case_number=case_number))
+
+    conn = get_db()
+    applicant = conn.execute(
+        "SELECT * FROM applicants WHERE case_number = ?", (case_number,)
+    ).fetchone()
+    if not applicant:
+        conn.close()
+        flash('Case not found.', 'danger')
+        return redirect(url_for('cases'))
+    if applicant['status'] not in FINAL_STATUSES:
+        conn.close()
+        flash('An appeal can only be recorded on a decided case.', 'danger')
+        return redirect(url_for('case_detail', case_number=case_number))
+
+    officer = session.get('user_full_name', 'Officer')
+    now = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    conn.execute(
+        "UPDATE applicants SET appeal_filed = 1, status = ?, last_updated = ? WHERE case_number = ?",
+        ('Appealed', now, case_number),
+    )
+    conn.commit()
+    conn.close()
+    log_case_action(case_number, 'Appeal filed', reason, officer)
+    flash(f'Appeal recorded on {case_number}.', 'success')
     return redirect(url_for('case_detail', case_number=case_number))
 
 
