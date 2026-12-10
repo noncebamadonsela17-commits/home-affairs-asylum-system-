@@ -34,6 +34,10 @@
                         <form method="POST" action="{{ url_for('toggle_user', user_id=u.id) }}" style="display:inline">
                             <button type="submit" class="btn btn-xs btn-outline">{{ 'Deactivate' if u.active else 'Activate' }}</button>
                         </form>
+                        <form method="POST" action="{{ url_for('issue_temporary_password', user_id=u.id) }}" style="display:inline">
+                            <input type="password" name="temporary_password" class="form-input" minlength="8" maxlength="128" required placeholder="Temporary password" autocomplete="new-password" style="width: 11rem; display: inline-block;">
+                            <button type="submit" class="btn btn-xs btn-outline">Set temporary password</button>
+                        </form>
                         {% endif %}
                     </td>
                     {% endif %}
@@ -59,6 +63,7 @@
                 <tr><td>Refresh conflict data</td><td>❌</td><td>✅</td><td>✅</td><td>✅</td></tr>
                 <tr><td>View user accounts</td><td>❌</td><td>❌</td><td>✅</td><td>✅</td></tr>
                 <tr><td>Create/disable users</td><td>❌</td><td>❌</td><td>❌</td><td>✅</td></tr>
+                <tr><td>Set a temporary password for another officer</td><td>❌</td><td>❌</td><td>❌</td><td>✅</td></tr>
             </tbody>
         </table>
     </div>
