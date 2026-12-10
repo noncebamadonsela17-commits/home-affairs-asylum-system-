@@ -329,6 +329,67 @@ def dashboard():
         conflict_summary=conflict_summary)
 
 
+# Fields the registration form marks as required. A blank value must not create a case.
+REQUIRED_REGISTRATION_FIELDS = (
+    ('first_name', 'First Name(s)'),
+    ('last_name', 'Last Name / Surname'),
+    ('gender', 'Gender'),
+    ('nationality', 'Nationality'),
+    ('country_code', 'Country of Origin'),
+    ('date_of_arrival', 'Date of Arrival in South Africa'),
+    ('persecution_type', 'Primary Reason for Asylum Claim'),
+    ('reason_for_claim', 'Brief Reason'),
+    ('claim_narrative', 'Detailed Claim Narrative'),
+)
+
+
+def _parse_registration_date(value):
+    """Return a real calendar date, or None when the text is not a possible date."""
+    try:
+        return date.fromisoformat((value or '').strip())
+    except ValueError:
+        return None
+
+
+def _oldest_possible_date(today):
+    """A living applicant cannot have a date more than 120 years ago."""
+    try:
+        return today.replace(year=today.year - 120)
+    except ValueError:
+        return today.replace(year=today.year - 120, day=28)
+
+
+def registration_field_errors(data):
+    """Name each required field that is missing and each date that cannot exist."""
+    errors = {}
+    for key, label in REQUIRED_REGISTRATION_FIELDS:
+        if not (data.get(key) or '').strip():
+            errors[key] = f'{label} is required.'
+
+    today = date.today()
+    oldest = _oldest_possible_date(today)
+    dob_raw = (data.get('date_of_birth') or '').strip()
+    arrival_raw = (data.get('date_of_arrival') or '').strip()
+    dob = _parse_registration_date(dob_raw) if dob_raw else None
+    arrival = _parse_registration_date(arrival_raw) if arrival_raw else None
+
+    if dob_raw:
+        if dob is None or dob < oldest:
+            errors['date_of_birth'] = 'Date of Birth is not a possible date.'
+        elif dob > today:
+            errors['date_of_birth'] = 'Date of Birth cannot be in the future.'
+
+    if arrival_raw and 'date_of_arrival' not in errors:
+        if arrival is None or arrival < oldest:
+            errors['date_of_arrival'] = 'Date of Arrival in South Africa is not a possible date.'
+        elif arrival > today:
+            errors['date_of_arrival'] = 'Date of Arrival in South Africa cannot be in the future.'
+        elif dob and 'date_of_birth' not in errors and arrival < dob:
+            errors['date_of_arrival'] = 'Date of Arrival in South Africa cannot be before Date of Birth.'
+
+    return errors
+
+
 # ─────────────────────────────────────────────
 # REGISTRATION
 # ─────────────────────────────────────────────
@@ -339,6 +400,13 @@ def register():
 
     if request.method == 'POST':
         data = request.form.to_dict()
+        field_errors = registration_field_errors(data)
+        if field_errors:
+            return render_template(
+                'register.html', countries=countries, data=data,
+                duplicates=[], field_errors=field_errors,
+            )
+
         country_code = data.get('country_code', '')
         country_info = country_for_score(country_code, countries)
         score        = calculate_eligibility_score(data, countries, country_info)
