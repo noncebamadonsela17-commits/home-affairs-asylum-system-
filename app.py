@@ -12,8 +12,9 @@ New in v2.0:
 """
 
 from flask import (Flask, render_template, request, redirect,
-                   url_for, jsonify, flash, session, g, abort, send_from_directory)
-import json, os, re, sqlite3
+                   url_for, jsonify, flash, session, g, Response,
+                   abort, send_from_directory)
+import csv, io, json, os, re, sqlite3
 from werkzeug.utils import secure_filename
 from datetime import datetime, date, timedelta
 from werkzeug.security import generate_password_hash
@@ -1195,6 +1196,38 @@ def reports():
     return render_template('reports.html', stats=stats, country_breakdown=country_breakdown,
                            entry_points=entry_points, gender_dist=gender_dist,
                            persecution_dist=persecution_dist, monthly_trend=monthly_trend)
+
+
+@app.route('/reports/export.csv')
+@login_required
+def export_cases_csv():
+    """Download the case list. Leave out address, phone, and the claim."""
+    conn = get_db()
+    rows = conn.execute("""
+        SELECT case_number, first_name, last_name, country_of_origin,
+               eligibility_score, status, registration_date
+        FROM applicants
+        ORDER BY registration_date DESC
+    """).fetchall()
+    conn.close()
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(['case_number', 'name', 'country', 'score', 'status', 'registration_date'])
+    for row in rows:
+        writer.writerow([
+            row['case_number'],
+            f"{row['first_name']} {row['last_name']}".strip(),
+            row['country_of_origin'],
+            row['eligibility_score'],
+            row['status'],
+            (row['registration_date'] or '')[:10],
+        ])
+    return Response(
+        buffer.getvalue(),
+        mimetype='text/csv',
+        headers={'Content-Disposition': 'attachment; filename=asylum-cases.csv'},
+    )
 
 
 # ─────────────────────────────────────────────
